@@ -1,7 +1,7 @@
 # Frontières de confiance
 
 **Statut :** spécification initiale  
-**Issue :** SPEC-001
+**Issue :** S[SPEC-001](https://github.com/opensya/unchat/issues/1)
 
 ## 1. Vue d'ensemble
 

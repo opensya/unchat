@@ -1,7 +1,7 @@
 # Garanties de sécurité
 
 **Statut :** spécification initiale  
-**Issue :** SPEC-001
+**Issue :** [SPEC-001](https://github.com/opensya/unchat/issues/1)
 
 ## 1. Principes
 
