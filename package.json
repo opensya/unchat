@@ -1,0 +1,37 @@
+{
+  "name": "try-mls",
+  "version": "1.0.0",
+  "description": "",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "ts-mls": "^2.0.0",
+    "uuid": "^14.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0"
+}

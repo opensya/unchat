@@ -1,0 +1,333 @@
+import {
+  clientStateDecoder,
+  clientStateEncoder,
+  createApplicationMessage,
+  createCommit,
+  createGroup,
+  defaultProposalTypes,
+  encode,
+  getGroupMembers,
+  joinGroup,
+  keyPackageDecoder,
+  makeCustomExtension,
+  mlsMessageDecoder,
+  mlsMessageEncoder,
+  privateKeyPackageDecoder,
+  processKeyPackage,
+  processMessage,
+  wireformats,
+  zeroOutUint8Array,
+  type ClientState,
+  type CreateCommitResult,
+  type IncomingMessageCallback,
+} from "ts-mls";
+import {
+  MlsRoom,
+  RoomError,
+  type MlsRoomEngineCommit,
+  type MlsRoomEngineReceive,
+  type MlsRoomOptions,
+  type MlsRoomReceivePolicy,
+  type MlsRoomSnapshot,
+  type RoomKind,
+} from "../room/mls-room.js";
+import {
+  clearPrivateKeyPackage,
+  decodeOrThrow,
+  KIND_EXTENSION,
+  readKind,
+  TS_MLS_ENGINE_VERSION,
+  type TsMlsImpl,
+} from "./ts-mls-impl.js";
+import type { MlsKeyPackage } from "../impl/mls-impl.js";
+
+export interface TsMlsRoomOptions {
+  readonly impl: TsMlsImpl;
+}
+
+export class TsMlsRoom extends MlsRoom {
+  public engine = { version: "2.x", name: "ts-mls" };
+
+  private constructor(
+    public readonly impl: TsMlsImpl,
+    public readonly store: MlsRoomOptions["store"],
+  ) {
+    super(impl, store);
+  }
+
+  static async open({ impl, store }: MlsRoomOptions & TsMlsRoomOptions) {
+    return new TsMlsRoom(impl, store);
+  }
+
+  // static restore() {}
+
+  /** Room restaurée depuis un snapshot produit par `snapshot()`. */
+  public static async restore(
+    groupId: Uint8Array,
+    options: MlsRoomOptions & TsMlsRoomOptions,
+  ): Promise<TsMlsRoom> {
+    const room = await TsMlsRoom.open(options);
+    await room.restoreSnapshot(groupId);
+
+    return room;
+  }
+
+  protected override async engineCreate(input: {
+    groupId: Uint8Array;
+    kind: RoomKind;
+    keyPackage: MlsKeyPackage;
+  }): Promise<MlsRoomSnapshot> {
+    const publicPackage = decodeOrThrow(
+      keyPackageDecoder,
+      input.keyPackage.publicPackage,
+      "KeyPackage public",
+    );
+    const privatePackage = decodeOrThrow(
+      privateKeyPackageDecoder,
+      input.keyPackage.privatePackage,
+      "KeyPackage privé",
+    );
+
+    try {
+      const state = await createGroup({
+        context: this.impl.context(),
+        groupId: input.groupId.slice(),
+        keyPackage: publicPackage,
+        privateKeyPackage: privatePackage,
+        extensions: [
+          makeCustomExtension({
+            extensionType: KIND_EXTENSION,
+            extensionData: new TextEncoder().encode(JSON.stringify({ kind: input.kind })),
+          }),
+        ],
+      });
+      return this.stepOf(state);
+    } finally {
+      clearPrivateKeyPackage(privatePackage);
+    }
+  }
+
+  protected override engineAddMembers(
+    state: Uint8Array,
+    publicKeyPackages: Uint8Array[],
+  ): Promise<MlsRoomEngineCommit> {
+    return this.withClientState(state, async (client) => {
+      const context = this.impl.context();
+
+      const proposals = [];
+      for (const bytes of publicKeyPackages) {
+        const keyPackage = decodeOrThrow(keyPackageDecoder, bytes, "KeyPackage");
+        proposals.push(await processKeyPackage({ context, state: client, keyPackage }));
+      }
+
+      const result = await createCommit({
+        context,
+        state: client,
+        extraProposals: proposals,
+        ratchetTreeExtension: true,
+      });
+      if (!result.welcome) {
+        throw new RoomError("ENGINE_FAILURE", "ts-mls n'a produit aucun Welcome");
+      }
+
+      return this.commitOf(result, encode(mlsMessageEncoder, result.welcome));
+    });
+  }
+
+  protected override async engineJoin(input: {
+    welcome: Uint8Array;
+    keyPackage: MlsKeyPackage;
+  }): Promise<MlsRoomSnapshot> {
+    const message = decodeOrThrow(mlsMessageDecoder, input.welcome, "Welcome");
+
+    if (message.wireformat !== wireformats.mls_welcome) {
+      throw new RoomError("INVALID_INPUT", "Le message fourni n'est pas un Welcome MLS");
+    }
+
+    const publicPackage = decodeOrThrow(
+      keyPackageDecoder,
+      input.keyPackage.publicPackage,
+      "KeyPackage public",
+    );
+    const privatePackage = decodeOrThrow(
+      privateKeyPackageDecoder,
+      input.keyPackage.privatePackage,
+      "KeyPackage privé",
+    );
+
+    try {
+      // Le ratchet tree est dans le Welcome (ratchetTreeExtension: true côté émetteur).
+      const state = await joinGroup({
+        context: this.impl.context(),
+        welcome: message.welcome,
+        keyPackage: publicPackage,
+        privateKeys: privatePackage,
+      });
+      return this.stepOf(state);
+    } finally {
+      clearPrivateKeyPackage(privatePackage);
+    }
+  }
+
+  protected override engineRemoveMember(
+    state: Uint8Array,
+    memberIndex: number,
+  ): Promise<MlsRoomEngineCommit> {
+    return this.withClientState(state, async (client) =>
+      this.commitOf(
+        await createCommit({
+          context: this.impl.context(),
+          state: client,
+          extraProposals: [
+            { proposalType: defaultProposalTypes.remove, remove: { removed: memberIndex } },
+          ],
+        }),
+      ),
+    );
+  }
+
+  protected override engineUpdate(state: Uint8Array): Promise<MlsRoomEngineCommit> {
+    return this.withClientState(state, async (client) =>
+      // Un commit vide renouvelle les clés de l'émetteur.
+      this.commitOf(await createCommit({ context: this.impl.context(), state: client })),
+    );
+  }
+
+  protected override engineEncrypt(
+    state: Uint8Array,
+    content: Uint8Array,
+    authenticatedData?: Uint8Array,
+  ): Promise<{ message: Uint8Array; next: MlsRoomSnapshot }> {
+    return this.withClientState(state, async (client) => {
+      const result = await createApplicationMessage({
+        context: this.impl.context(),
+        state: client,
+        message: content,
+        authenticatedData,
+      });
+
+      const message = encode(mlsMessageEncoder, result.message);
+      const next = this.stepOf(result.newState);
+      result.consumed.forEach(zeroOutUint8Array);
+      return { message, next };
+    });
+  }
+
+  protected override engineReceive(
+    state: Uint8Array,
+    messageBytes: Uint8Array,
+    policy: MlsRoomReceivePolicy,
+  ): Promise<MlsRoomEngineReceive> {
+    return this.withClientState(state, async (client) => {
+      const message = decodeOrThrow(mlsMessageDecoder, messageBytes, "Message MLS");
+      if (
+        message.wireformat !== wireformats.mls_private_message &&
+        message.wireformat !== wireformats.mls_public_message
+      ) {
+        throw new RoomError(
+          "INVALID_INPUT",
+          "Seuls les messages privés et publics se traitent ici",
+        );
+      }
+
+      const result = await processMessage({
+        context: this.impl.context(),
+        state: client,
+        message,
+        callback: this.incomingPolicy(client, policy),
+      });
+      const next = this.stepOf(result.newState);
+      result.consumed.forEach(zeroOutUint8Array);
+
+      if (result.kind === "applicationMessage") {
+        return {
+          kind: "application" as const,
+          content: JSON.parse(new TextDecoder().decode(result.message.slice())),
+          authenticatedData: result.aad.slice(),
+          senderIndex: result.senderLeafIndex,
+          rejected: false,
+          next,
+        };
+      }
+
+      return {
+        // Un message de handshake qui change d'epoch est un commit, sinon un proposal.
+        kind:
+          result.newState.groupContext.epoch > client.groupContext.epoch
+            ? ("commit" as const)
+            : ("proposal" as const),
+        authenticatedData: result.aad.slice(),
+        senderIndex: result.senderLeafIndex,
+        rejected: result.actionTaken === "reject",
+        next,
+        content: {},
+      };
+    });
+  }
+
+  // =========================================================================
+  // Interne
+  // =========================================================================
+
+  private stepOf(client: ClientState): MlsRoomSnapshot {
+    return {
+      engine: { name: "ts-mls", version: TS_MLS_ENGINE_VERSION },
+      groupId: client.groupContext.groupId.slice(),
+      epoch: client.groupContext.epoch,
+      kind: readKind(client),
+      memberCount: getGroupMembers(client).length,
+      state: encode(clientStateEncoder, client),
+    };
+  }
+
+  /** Sérialise les deux issues d'un commit, puis efface les secrets consommés. */
+  private commitOf(result: CreateCommitResult, welcome?: Uint8Array): MlsRoomEngineCommit {
+    const commit = {
+      commit: encode(mlsMessageEncoder, result.commit),
+      welcome,
+      onAccept: this.stepOf(result.newState),
+      onReject: this.stepOf(result.newStateOnReject),
+    };
+
+    result.consumed.forEach(zeroOutUint8Array);
+    result.consumedOnReject.forEach(zeroOutUint8Array);
+
+    return commit;
+  }
+
+  /** Refuse tout message qui ferait dépasser `policy.maxMembers`. */
+  private incomingPolicy(
+    client: ClientState,
+    policy: MlsRoomReceivePolicy,
+  ): IncomingMessageCallback | undefined {
+    const { maxMembers } = policy;
+    if (maxMembers === undefined) return undefined;
+
+    const members = getGroupMembers(client).length;
+    return (incoming) => {
+      const proposals = incoming.kind === "commit" ? incoming.proposals : [incoming.proposal];
+      const adds = proposals.filter(
+        (p) => p.proposal.proposalType === defaultProposalTypes.add,
+      ).length;
+      return members + adds > maxMembers ? "reject" : "accept";
+    };
+  }
+
+  /**
+   * Décode l'état sur une COPIE : les buffers de ts-mls peuvent référencer
+   * l'entrée, et on met ensuite les secrets consommés à zéro. Sans copie, on
+   * corromprait l'état que la room détient encore (utile si le commit est refusé).
+   */
+  private async withClientState<T>(
+    state: Uint8Array,
+    fn: (client: ClientState) => Promise<T>,
+  ): Promise<T> {
+    const copy = state.slice();
+
+    try {
+      return await fn(decodeOrThrow(clientStateDecoder, copy, "État du groupe"));
+    } finally {
+      zeroOutUint8Array(copy);
+    }
+  }
+}

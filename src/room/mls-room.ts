@@ -1,0 +1,448 @@
+import { v4 as uuid } from "uuid";
+
+import type { MayBeProise } from "../types.js";
+import type { MlsImpl, MlsKeyPackage } from "../impl/mls-impl.js";
+import { FunctionRunner } from "../utils/function-runner.js";
+
+// ===========================================================================
+// Types standardisés
+// ===========================================================================
+
+/** Nature d'une conversation. Un "direct" est limité à deux membres. */
+export type RoomKind = "direct" | "group";
+
+export const DIRECT_ROOM_MAX_MEMBERS = 2;
+
+// ===========================================================================
+// Erreurs
+// ===========================================================================
+
+export type RoomErrorCode =
+  | "NOT_READY"
+  | "ALREADY_READY"
+  | "COMMIT_PENDING"
+  | "NO_PENDING_COMMIT"
+  | "INVALID_INPUT"
+  | "POLICY_VIOLATION"
+  | "SNAPSHOT_MISMATCH"
+  | "DISPOSED"
+  | "ENGINE_FAILURE";
+
+/** Seule erreur que la room laisse sortir ; l'erreur d'origine est dans `cause`. */
+export class RoomError extends Error {
+  public readonly code: RoomErrorCode;
+
+  public constructor(code: RoomErrorCode, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "RoomError";
+    this.code = code;
+  }
+}
+
+// ===========================================================================
+// Contrat avec les moteurs
+// ===========================================================================
+
+/** Copie portable d'une room : à stocker, chiffrée, pour la restaurer plus tard. */
+export interface MlsRoomSnapshot {
+  /** Identifie le moteur et le format de `state` : une restauration avec un autre moteur est refusée. */
+  readonly engine: { name: string; version: string };
+  readonly groupId: Uint8Array;
+  readonly epoch: bigint;
+  readonly kind: RoomKind;
+  readonly memberCount: number;
+  readonly state: Uint8Array;
+}
+
+export type MlsRoomSnapshotLight = Exclude<MlsRoomSnapshot, "state">;
+
+/** Ce qu'il faut distribuer après une modification du groupe. */
+export interface MlsRoomCommit {
+  /** À envoyer aux membres DÉJÀ présents. */
+  readonly commit: Uint8Array;
+  /** À envoyer uniquement aux NOUVEAUX membres (présent après un ajout). */
+  readonly welcome?: Uint8Array;
+}
+
+export interface MlsRoomReceivePolicy {
+  /** Si défini, le moteur doit refuser tout message qui ferait dépasser ce nombre de membres. */
+  readonly maxMembers?: number;
+}
+
+export interface MlsRoomEngineReceive {
+  readonly kind: "application" | "commit" | "proposal";
+  readonly content: { text?: string }; // Uint8Array;
+  readonly authenticatedData?: Uint8Array;
+  readonly senderIndex?: number;
+  /** Vrai si la politique de la room a refusé le message (l'epoch ne change pas). */
+  readonly rejected: boolean;
+  readonly next: MlsRoomSnapshot;
+}
+
+export type MlsRoomReceived = Exclude<MlsRoomEngineReceive, "next">;
+
+// ===========================================================================
+// Classe abstraite
+// ===========================================================================
+
+interface PendingCommit {
+  onAccept: MlsRoomSnapshot;
+  onReject: MlsRoomSnapshot;
+}
+
+/**
+ * Résultat d'un commit : l'état si le serveur l'accepte (`onAccept`) et celui à
+ * adopter s'il le refuse (`onReject`, même epoch mais ratchet d'émission avancé).
+ */
+export interface MlsRoomEngineCommit {
+  readonly commit: Uint8Array;
+  readonly welcome?: Uint8Array;
+  readonly onAccept: MlsRoomSnapshot;
+  readonly onReject: MlsRoomSnapshot;
+}
+
+export interface MlsRoomOptions {
+  readonly impl: MlsImpl;
+
+  store: {
+    shnapshot: {
+      write: (shnapshot: MlsRoomSnapshot) => MayBeProise<void>;
+      read: (groupId: Uint8Array) => MayBeProise<MlsRoomSnapshot | undefined>;
+    };
+  };
+}
+
+/**
+ * Efface en place le contenu d'un tableau d'octets en le remplissant de zéros (zeroization).
+ * Utilisé notamment pour nettoyer des données sensibles (clés, secrets) en mémoire.
+ *
+ * @param bytes - Le tableau d'octets à effacer (ignoré s'il est `undefined`).
+ * @returns Le même tableau rempli de zéros, ou `undefined`.
+ */
+export const wipe = (bytes: Uint8Array | undefined) => bytes?.fill(0);
+
+export abstract class MlsRoom {
+  runner = new FunctionRunner();
+
+  public abstract engine: MlsRoomSnapshot["engine"];
+  private state?: MlsRoomSnapshotLight;
+  private pending?: PendingCommit;
+
+  constructor(
+    public readonly impl: MlsImpl,
+    public readonly store: MlsRoomOptions["store"],
+  ) {}
+
+  // -------------------------------------------------------------------------
+  // Lecture
+  // -------------------------------------------------------------------------
+
+  /** Vrai une fois le groupe créé, rejoint ou restauré. */
+  public get isReady(): boolean {
+    return this.state !== undefined;
+  }
+
+  public get groupId(): Uint8Array {
+    return this.requireMeta().groupId.slice();
+  }
+
+  /** Identifiant du groupe en base64, pratique comme clé de stockage ou de routage. */
+  public get id(): string {
+    let binary = "";
+    for (const byte of this.requireMeta().groupId) binary += String.fromCharCode(byte);
+    return btoa(binary);
+  }
+
+  public get epoch(): bigint {
+    return this.requireMeta().epoch;
+  }
+
+  public get kind(): RoomKind {
+    return this.requireMeta().kind;
+  }
+
+  public get memberCount(): number {
+    return this.requireMeta().memberCount;
+  }
+
+  public get hasPendingCommit(): boolean {
+    return this.pending !== undefined;
+  }
+
+  /** Room vide : appelez ensuite `createGroup` ou `joinGroup`. */
+  static async open(_optins: MlsRoomOptions): Promise<MlsRoom> {
+    throw new RoomError("ENGINE_FAILURE", "Method not implemented! Use derived class");
+  }
+
+  static async restore(_groupId: Uint8Array, _optins: MlsRoomOptions): Promise<MlsRoom> {
+    throw new RoomError("ENGINE_FAILURE", "Method not implemented! Use derived class");
+  }
+
+  // -------------------------------------------------------------------------
+  // Persistance et libération
+  // -------------------------------------------------------------------------
+
+  /** À appeler par les fabriques des moteurs concrets (`restore`). */
+  protected restoreSnapshot(groupId: Uint8Array): Promise<void> {
+    return this.runner.run("restoreSnapshot", async () => {
+      this.assertEmpty();
+
+      const snapshot = await this.store.shnapshot.read(groupId);
+
+      if (!snapshot) {
+        throw new RoomError("SNAPSHOT_MISMATCH", "");
+      }
+
+      if (snapshot.engine.name !== this.engine.name) {
+        throw new RoomError(
+          "SNAPSHOT_MISMATCH",
+          `Snapshot produit par « ${snapshot.engine} », cette room utilise « ${this.engine.name} »`,
+        );
+      }
+
+      await this.adopt(snapshot);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Création et adhésion
+  // -------------------------------------------------------------------------
+
+  public async createGroup(
+    input: {
+      readonly keyPackage?: MlsKeyPackage;
+      readonly kind?: RoomKind;
+      /** Défaut : 16 octets aléatoires. */
+      readonly groupId?: Uint8Array;
+    } = {},
+  ): Promise<void> {
+    const keyPackage = input.keyPackage ?? (await this.impl.generateKeyPackage());
+    const groupId = input.groupId?.slice() ?? new TextEncoder().encode(uuid());
+
+    return this.runner.run("createGroup", async () => {
+      this.assertEmpty();
+
+      const shnapshot = await this.engineCreate({
+        groupId,
+        keyPackage,
+        kind: input.kind ?? "group",
+      });
+
+      await this.adopt(shnapshot);
+    });
+  }
+
+  public joinGroup(input: {
+    readonly welcome: Uint8Array;
+    readonly keyPackage: MlsKeyPackage;
+  }): Promise<void> {
+    return this.runner.run("joinGroup", async () => {
+      this.assertEmpty();
+      await this.adopt(await this.engineJoin(input));
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Composition du groupe (renvoient un commit EN ATTENTE : confirm() / reject())
+  // -------------------------------------------------------------------------
+
+  public addMembers(publicKeyPackages: Uint8Array | Uint8Array[]): Promise<MlsRoomCommit> {
+    return this.inGroup("addMembers", async (state, meta) => {
+      publicKeyPackages = Array.isArray(publicKeyPackages)
+        ? publicKeyPackages
+        : [publicKeyPackages];
+
+      if (publicKeyPackages.length === 0) {
+        throw new RoomError("INVALID_INPUT", "Aucun KeyPackage à ajouter");
+      }
+
+      if (
+        meta.kind === "direct" &&
+        meta.memberCount + publicKeyPackages.length > DIRECT_ROOM_MAX_MEMBERS
+      ) {
+        throw new RoomError(
+          "POLICY_VIOLATION",
+          "Une conversation directe ne peut pas dépasser deux membres",
+        );
+      }
+
+      return this.hold(
+        await this.engineAddMembers(
+          state,
+          publicKeyPackages.map((k) => k.slice()),
+        ),
+      );
+    });
+  }
+
+  public removeMember(memberIndex: number): Promise<MlsRoomCommit> {
+    return this.inGroup("removeMember", async (state) => {
+      if (!Number.isInteger(memberIndex) || memberIndex < 0) {
+        throw new RoomError("INVALID_INPUT", "memberIndex doit être un entier positif ou nul");
+      }
+
+      return this.hold(await this.engineRemoveMember(state, memberIndex));
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Messages
+  // -------------------------------------------------------------------------
+
+  /** Chiffre un message d'application ; renvoie le message à distribuer. */
+  public send(
+    content: MlsRoomEngineReceive["content"],
+    options?: { authenticatedData?: Uint8Array },
+  ): Promise<Uint8Array> {
+    const blob = new TextEncoder().encode(JSON.stringify(content));
+
+    return this.inGroup("send", async (state) => {
+      const { message, next } = await this.engineEncrypt(state, blob, options?.authenticatedData);
+      await this.adopt(next);
+      return message;
+    });
+  }
+
+  /** Traite un message reçu (application, commit ou proposal). */
+  public receive(message: Uint8Array): Promise<MlsRoomReceived> {
+    return this.inGroup("receive", async (state, meta) => {
+      const policy: MlsRoomReceivePolicy = {
+        maxMembers: meta.kind === "direct" ? DIRECT_ROOM_MAX_MEMBERS : undefined,
+      };
+      const { next, ...received } = await this.engineReceive(state, message.slice(), policy);
+
+      await this.adopt(next);
+
+      return received as MlsRoomReceived;
+    });
+  }
+
+  /** Renouvelle les clés de l'émetteur (commit vide). */
+  public update(): Promise<MlsRoomCommit> {
+    return this.inGroup("update", async (state) => this.hold(await this.engineUpdate(state)));
+  }
+
+  /** Le serveur a accepté le commit en attente : on passe à l'epoch suivante. */
+  public confirm(): Promise<void> {
+    return this.settle("confirm", (pending) => [pending.onAccept, pending.onReject]);
+  }
+
+  /** Le serveur a refusé le commit en attente : on reste dans l'epoch courante. */
+  public reject(): Promise<void> {
+    return this.settle("reject", (pending) => [pending.onReject, pending.onAccept]);
+  }
+
+  // -------------------------------------------------------------------------
+  // Interne
+  // -------------------------------------------------------------------------
+
+  private requireMeta(): MlsRoomSnapshotLight {
+    if (!this.state) throw new RoomError("NOT_READY", "La room n'a pas encore de groupe");
+    return this.state;
+  }
+
+  private assertEmpty(): void {
+    if (this.state) throw new RoomError("ALREADY_READY", "Cette room a déjà un groupe");
+  }
+
+  /**
+   * Seuls points d'accès à l'état sérialisé. Par défaut il reste en mémoire ;
+   * les redéfinir permettrait de le déporter (IndexedDB, fichier...) et de ne
+   * garder en mémoire que les métadonnées. Les moteurs reçoivent l'état en
+   * lecture seule : ils ne doivent ni le modifier ni le conserver.
+   */
+  protected async readState(): Promise<Uint8Array> {
+    const shnapshot = await this.store.shnapshot.read(this.requireMeta().groupId);
+    if (!shnapshot) throw new RoomError("NOT_READY", "Aucun état de groupe");
+
+    return shnapshot.state;
+  }
+
+  private async adopt(shnapshot: MlsRoomSnapshot): Promise<void> {
+    const groupId = shnapshot.groupId.slice();
+
+    const preState: MlsRoomSnapshotLight = Object.assign({}, shnapshot, { state: null });
+    this.state = { ...preState, groupId };
+
+    await this.store.shnapshot.write({ ...shnapshot, groupId });
+    // TODO: wipe(shnapshot.state);
+  }
+
+  private settle(
+    operation: string,
+    order: (pending: PendingCommit) => [MlsRoomSnapshot, MlsRoomSnapshot],
+  ): Promise<void> {
+    return this.runner.run(operation, async () => {
+      const pending = this.pending;
+      if (!pending) throw new RoomError("NO_PENDING_COMMIT", "Aucun commit en attente");
+
+      const [adopted, discarded] = order(pending);
+      this.pending = undefined;
+      await this.adopt(adopted);
+      wipe(discarded.state);
+    });
+  }
+
+  /** Opération sur un groupe existant, sans commit en attente. */
+  private inGroup<T>(
+    operation: string,
+    fn: (state: Uint8Array, meta: MlsRoomSnapshotLight) => Promise<T>,
+  ): Promise<T> {
+    return this.runner.run(operation, async () => {
+      const meta = this.requireMeta();
+
+      if (this.pending) {
+        throw new RoomError(
+          "COMMIT_PENDING",
+          "Un commit est en attente : appelez confirm() ou reject()",
+        );
+      }
+
+      return fn(await this.readState(), meta);
+    });
+  }
+
+  private hold(step: MlsRoomEngineCommit): MlsRoomCommit {
+    this.pending = { onAccept: step.onAccept, onReject: step.onReject };
+    return { commit: step.commit, welcome: step.welcome };
+  }
+
+  // -------------------------------------------------------------------------
+  // Primitives à fournir par chaque moteur (tout est binaire)
+  // -------------------------------------------------------------------------
+
+  protected abstract engineCreate(input: {
+    groupId: Uint8Array;
+    kind: RoomKind;
+    keyPackage: MlsKeyPackage;
+  }): Promise<MlsRoomSnapshot>;
+
+  protected abstract engineAddMembers(
+    state: Uint8Array,
+    publicKeyPackages: Uint8Array[],
+  ): Promise<MlsRoomEngineCommit>;
+
+  protected abstract engineJoin(input: {
+    welcome: Uint8Array;
+    keyPackage: MlsKeyPackage;
+  }): Promise<MlsRoomSnapshot>;
+
+  protected abstract engineRemoveMember(
+    state: Uint8Array,
+    memberIndex: number,
+  ): Promise<MlsRoomEngineCommit>;
+
+  protected abstract engineUpdate(state: Uint8Array): Promise<MlsRoomEngineCommit>;
+
+  protected abstract engineEncrypt(
+    state: Uint8Array,
+    content: Uint8Array,
+    authenticatedData?: Uint8Array,
+  ): Promise<{ message: Uint8Array; next: MlsRoomSnapshot }>;
+
+  protected abstract engineReceive(
+    state: Uint8Array,
+    message: Uint8Array,
+    policy: MlsRoomReceivePolicy,
+  ): Promise<MlsRoomEngineReceive>;
+}
