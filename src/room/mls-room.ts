@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 
-import type { MayBeProise } from "../types.js";
+import type { MayBePromise } from "../types.js";
 import type { MlsImpl, MlsKeyPackage } from "../impl/mls-impl.js";
 import { FunctionRunner } from "../utils/function-runner.js";
 
@@ -106,8 +106,8 @@ export interface MlsRoomOptions {
 
   store: {
     snapshot: {
-      write: (snapshot: MlsRoomSnapshot) => MayBeProise<void>;
-      read: (groupId: Uint8Array) => MayBeProise<MlsRoomSnapshot | undefined>;
+      write: (snapshot: MlsRoomSnapshot) => MayBePromise<void>;
+      read: (groupId: Uint8Array) => MayBePromise<MlsRoomSnapshot | undefined>;
     };
   };
 }
@@ -190,7 +190,7 @@ export abstract class MlsRoom {
       const snapshot = await this.store.snapshot.read(groupId);
 
       if (!snapshot) {
-        throw new RoomError("SNAPSHOT_MISMATCH", "");
+        throw new RoomError("SNAPSHOT_MISMATCH", "Snapshot introuvable");
       }
 
       if (snapshot.engine.name !== this.engine.name) {

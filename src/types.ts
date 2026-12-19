@@ -1,1 +1,1 @@
-export type MayBeProise<T> = Promise<T> | T;
+export type MayBePromise<T> = Promise<T> | T;
