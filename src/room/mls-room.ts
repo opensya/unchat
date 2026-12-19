@@ -378,8 +378,9 @@ export abstract class MlsRoom {
       if (!pending) throw new RoomError("NO_PENDING_COMMIT", "Aucun commit en attente");
 
       const [adopted, discarded] = order(pending);
-      this.pending = undefined;
+      // Si l'écriture échoue, le commit reste en attente : confirm()/reject() peut être rejoué.
       await this.adopt(adopted);
+      this.pending = undefined;
       wipe(discarded.state);
     });
   }
