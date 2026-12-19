@@ -13,6 +13,7 @@ import {
   type CiphersuiteName,
   type ClientState,
   type Decoder,
+  type KeyPackage,
   type MlsContext,
   type PrivateKeyPackage,
 } from "ts-mls";
@@ -44,9 +45,61 @@ export interface TsMlsImplOptions {
 // ===========================================================================
 
 export function decodeOrThrow<T>(decoder: Decoder<T>, bytes: Uint8Array, what: string): T {
-  const value = decode(decoder, bytes.slice());
+  let value: T | undefined;
+  try {
+    // Selon l'entrée, `decode` renvoie undefined ou lève une CodecError.
+    value = decode(decoder, bytes.slice());
+  } catch (cause) {
+    throw new RoomError("INVALID_INPUT", `${what} illisible`, { cause });
+  }
   if (!value) throw new RoomError("INVALID_INPUT", `${what} illisible`);
   return value;
+}
+
+/**
+ * Vérifie que les clés privées correspondent au KeyPackage public (signature + HPKE de la feuille).
+ * Sans cela, un groupe est créé mais inutilisable : les autres membres rejettent ses signatures.
+ */
+export async function assertKeyPackageConsistent(
+  impl: CiphersuiteImpl,
+  publicPackage: KeyPackage,
+  privatePackage: PrivateKeyPackage,
+): Promise<void> {
+  const mismatch = () =>
+    new RoomError("INVALID_INPUT", "Les clés privées ne correspondent pas au KeyPackage public");
+  const probe = new TextEncoder().encode("keypackage-consistency");
+
+  try {
+    const signature = await impl.signature.sign(privatePackage.signaturePrivateKey.slice(), probe);
+    const signed = await impl.signature.verify(
+      publicPackage.leafNode.signaturePublicKey,
+      probe,
+      signature,
+    );
+    if (!signed) throw mismatch();
+
+    const { ct, enc } = await impl.hpke.seal(
+      await impl.hpke.importPublicKey(publicPackage.leafNode.hpkePublicKey),
+      probe,
+      probe,
+    );
+    const opened = await impl.hpke.open(
+      await impl.hpke.importPrivateKey(privatePackage.hpkePrivateKey.slice()),
+      enc,
+      ct,
+      probe,
+    );
+    if (opened.length !== probe.length || opened.some((b, i) => b !== probe[i])) throw mismatch();
+  } catch (cause) {
+    if (cause instanceof RoomError) throw cause;
+    throw new RoomError(
+      "INVALID_INPUT",
+      "Les clés privées ne correspondent pas au KeyPackage public",
+      {
+        cause,
+      },
+    );
+  }
 }
 
 export function clearPrivateKeyPackage(privatePackage: PrivateKeyPackage): void {

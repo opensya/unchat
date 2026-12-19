@@ -32,6 +32,7 @@ import {
   type RoomKind,
 } from "../room/mls-room.js";
 import {
+  assertKeyPackageConsistent,
   clearPrivateKeyPackage,
   decodeOrThrow,
   KIND_EXTENSION,
@@ -89,6 +90,8 @@ export class TsMlsRoom extends MlsRoom {
     );
 
     try {
+      await assertKeyPackageConsistent(this.impl.impl, publicPackage, privatePackage);
+
       const state = await createGroup({
         context: this.impl.context(),
         groupId: input.groupId.slice(),
