@@ -54,7 +54,7 @@ export interface MlsRoomSnapshot {
   readonly state: Uint8Array;
 }
 
-export type MlsRoomSnapshotLight = Exclude<MlsRoomSnapshot, "state">;
+export type MlsRoomSnapshotLight = Omit<MlsRoomSnapshot, "state">;
 
 /** Ce qu'il faut distribuer après une modification du groupe. */
 export interface MlsRoomCommit {
@@ -79,7 +79,7 @@ export interface MlsRoomEngineReceive {
   readonly next: MlsRoomSnapshot;
 }
 
-export type MlsRoomReceived = Exclude<MlsRoomEngineReceive, "next">;
+export type MlsRoomReceived = Omit<MlsRoomEngineReceive, "next">;
 
 // ===========================================================================
 // Classe abstraite
@@ -105,8 +105,8 @@ export interface MlsRoomOptions {
   readonly impl: MlsImpl;
 
   store: {
-    shnapshot: {
-      write: (shnapshot: MlsRoomSnapshot) => MayBeProise<void>;
+    snapshot: {
+      write: (snapshot: MlsRoomSnapshot) => MayBeProise<void>;
       read: (groupId: Uint8Array) => MayBeProise<MlsRoomSnapshot | undefined>;
     };
   };
@@ -187,7 +187,7 @@ export abstract class MlsRoom {
     return this.runner.run("restoreSnapshot", async () => {
       this.assertEmpty();
 
-      const snapshot = await this.store.shnapshot.read(groupId);
+      const snapshot = await this.store.snapshot.read(groupId);
 
       if (!snapshot) {
         throw new RoomError("SNAPSHOT_MISMATCH", "");
@@ -196,7 +196,7 @@ export abstract class MlsRoom {
       if (snapshot.engine.name !== this.engine.name) {
         throw new RoomError(
           "SNAPSHOT_MISMATCH",
-          `Snapshot produit par « ${snapshot.engine} », cette room utilise « ${this.engine.name} »`,
+          `Snapshot produit par « ${snapshot.engine.name} », cette room utilise « ${this.engine.name} »`,
         );
       }
 
@@ -222,13 +222,13 @@ export abstract class MlsRoom {
     return this.runner.run("createGroup", async () => {
       this.assertEmpty();
 
-      const shnapshot = await this.engineCreate({
+      const snapshot = await this.engineCreate({
         groupId,
         keyPackage,
         kind: input.kind ?? "group",
       });
 
-      await this.adopt(shnapshot);
+      await this.adopt(snapshot);
     });
   }
 
@@ -352,20 +352,21 @@ export abstract class MlsRoom {
    * lecture seule : ils ne doivent ni le modifier ni le conserver.
    */
   protected async readState(): Promise<Uint8Array> {
-    const shnapshot = await this.store.shnapshot.read(this.requireMeta().groupId);
-    if (!shnapshot) throw new RoomError("NOT_READY", "Aucun état de groupe");
+    const snapshot = await this.store.snapshot.read(this.requireMeta().groupId);
+    if (!snapshot) throw new RoomError("NOT_READY", "Aucun état de groupe");
 
-    return shnapshot.state;
+    return snapshot.state;
   }
 
-  private async adopt(shnapshot: MlsRoomSnapshot): Promise<void> {
-    const groupId = shnapshot.groupId.slice();
+  private async adopt(snapshot: MlsRoomSnapshot): Promise<void> {
+    const groupId = snapshot.groupId.slice();
 
-    const preState: MlsRoomSnapshotLight = Object.assign({}, shnapshot, { state: null });
+    await this.store.snapshot.write({ ...snapshot, groupId });
+
+    const preState: MlsRoomSnapshotLight = Object.assign({}, snapshot, { state: null });
     this.state = { ...preState, groupId };
 
-    await this.store.shnapshot.write({ ...shnapshot, groupId });
-    // TODO: wipe(shnapshot.state);
+    // TODO: wipe(snapshot.state);
   }
 
   private settle(

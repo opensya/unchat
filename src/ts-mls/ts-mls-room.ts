@@ -46,7 +46,7 @@ export interface TsMlsRoomOptions {
 }
 
 export class TsMlsRoom extends MlsRoom {
-  public engine = { version: "2.x", name: "ts-mls" };
+  public engine = { name: "ts-mls", version: TS_MLS_ENGINE_VERSION };
 
   private constructor(
     public readonly impl: TsMlsImpl,
@@ -271,7 +271,7 @@ export class TsMlsRoom extends MlsRoom {
 
   private stepOf(client: ClientState): MlsRoomSnapshot {
     return {
-      engine: { name: "ts-mls", version: TS_MLS_ENGINE_VERSION },
+      engine: this.engine,
       groupId: client.groupContext.groupId.slice(),
       epoch: client.groupContext.epoch,
       kind: readKind(client),

@@ -8,12 +8,12 @@ import { BytesKeyedStore } from "./memory.js";
 export const db = new BytesKeyedStore<MlsRoomSnapshot>();
 
 const store: MlsRoomOptions["store"] = {
-  shnapshot: {
+  snapshot: {
     read(groupId) {
       return db.get(groupId);
     },
-    write(shnapshot) {
-      db.set(shnapshot.groupId, shnapshot);
+    write(snapshot) {
+      db.set(snapshot.groupId, snapshot);
     },
   },
 };
@@ -34,7 +34,7 @@ await aliceRoom.createGroup();
 
 const result = await aliceRoom.addMembers(bobK.publicPackage);
 
-aliceRoom.confirm();
+await aliceRoom.confirm();
 const message = await aliceRoom.send({ text: "hello" });
 
 const bobRoom = await TsMlsRoom.open({ impl: bob, store });
