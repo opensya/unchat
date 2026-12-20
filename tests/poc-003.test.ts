@@ -26,16 +26,16 @@ import {
 } from "ts-mls";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { MlsKeyPackage } from "../src/impl/mls-impl.js";
+import type { MlsKeyPackage } from "../src/mls-engine-impl.js";
 import { BytesKeyedStore } from "../src/memory.js";
 import {
   RoomError,
   type MlsRoomOptions,
   type MlsRoomSnapshot,
   type RoomKind,
-} from "../src/room/mls-room.js";
-import { TsMlsImpl } from "../src/ts-mls/ts-mls-impl.js";
-import { TsMlsRoom } from "../src/ts-mls/ts-mls-room.js";
+} from "../src/mls-engine-adapter.js";
+import { TsMlsImpl } from "../src/ts-mls/ts-mls-engine-impl.js";
+import { TsMlsRoom } from "../src/ts-mls/ts-mls-engine-adapter.js";
 import { RunnerError } from "../src/utils/function-runner.js";
 
 const SUITE_ID = 1; // MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519

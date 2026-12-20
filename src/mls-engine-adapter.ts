@@ -1,8 +1,8 @@
 import { v4 as uuid } from "uuid";
 
-import type { MayBePromise } from "../types.js";
-import type { MlsImpl, MlsKeyPackage } from "../impl/mls-impl.js";
-import { FunctionRunner } from "../utils/function-runner.js";
+import type { MayBePromise } from "./types.js";
+import type { MlsImpl, MlsKeyPackage } from "./mls-engine-impl.js";
+import { FunctionRunner } from "./utils/function-runner.js";
 
 // ===========================================================================
 // Types standardisés
@@ -44,7 +44,7 @@ export class RoomError extends Error {
 // ===========================================================================
 
 /** Copie portable d'une room : à stocker, chiffrée, pour la restaurer plus tard. */
-export interface MlsRoomSnapshot {
+export interface MlsEngineAdapterSnapshot {
   /** Identifie le moteur et le format de `state` : une restauration avec un autre moteur est refusée. */
   readonly engine: { name: string; version: string };
   readonly groupId: Uint8Array;
@@ -54,60 +54,60 @@ export interface MlsRoomSnapshot {
   readonly state: Uint8Array;
 }
 
-export type MlsRoomSnapshotLight = Omit<MlsRoomSnapshot, "state">;
+export type MlsEngineAdapterSnapshotLight = Omit<MlsEngineAdapterSnapshot, "state">;
 
 /** Ce qu'il faut distribuer après une modification du groupe. */
-export interface MlsRoomCommit {
+export interface MlsEngineAdapterCommit {
   /** À envoyer aux membres DÉJÀ présents. */
   readonly commit: Uint8Array;
   /** À envoyer uniquement aux NOUVEAUX membres (présent après un ajout). */
   readonly welcome?: Uint8Array;
 }
 
-export interface MlsRoomReceivePolicy {
+export interface MlsEngineAdapterReceivePolicy {
   /** Si défini, le moteur doit refuser tout message qui ferait dépasser ce nombre de membres. */
   readonly maxMembers?: number;
 }
 
-export interface MlsRoomEngineReceive {
+export interface MlsEngineAdapterReceive {
   readonly kind: "application" | "commit" | "proposal";
   readonly content: { text?: string }; // Uint8Array;
   readonly authenticatedData?: Uint8Array;
   readonly senderIndex?: number;
   /** Vrai si la politique de la room a refusé le message (l'epoch ne change pas). */
   readonly rejected: boolean;
-  readonly next: MlsRoomSnapshot;
+  readonly next: MlsEngineAdapterSnapshot;
 }
 
-export type MlsRoomReceived = Omit<MlsRoomEngineReceive, "next">;
+export type MlsEngineAdapterReceived = Omit<MlsEngineAdapterReceive, "next">;
 
 // ===========================================================================
 // Classe abstraite
 // ===========================================================================
 
 interface PendingCommit {
-  onAccept: MlsRoomSnapshot;
-  onReject: MlsRoomSnapshot;
+  onAccept: MlsEngineAdapterSnapshot;
+  onReject: MlsEngineAdapterSnapshot;
 }
 
 /**
  * Résultat d'un commit : l'état si le serveur l'accepte (`onAccept`) et celui à
  * adopter s'il le refuse (`onReject`, même epoch mais ratchet d'émission avancé).
  */
-export interface MlsRoomEngineCommit {
+export interface MlsEngineAdapterEngineCommit {
   readonly commit: Uint8Array;
   readonly welcome?: Uint8Array;
-  readonly onAccept: MlsRoomSnapshot;
-  readonly onReject: MlsRoomSnapshot;
+  readonly onAccept: MlsEngineAdapterSnapshot;
+  readonly onReject: MlsEngineAdapterSnapshot;
 }
 
-export interface MlsRoomOptions {
+export interface MlsEngineAdapterOptions {
   readonly impl: MlsImpl;
 
   store: {
     snapshot: {
-      write: (snapshot: MlsRoomSnapshot) => MayBePromise<void>;
-      read: (groupId: Uint8Array) => MayBePromise<MlsRoomSnapshot | undefined>;
+      write: (snapshot: MlsEngineAdapterSnapshot) => MayBePromise<void>;
+      read: (groupId: Uint8Array) => MayBePromise<MlsEngineAdapterSnapshot | undefined>;
     };
   };
 }
@@ -121,16 +121,16 @@ export interface MlsRoomOptions {
  */
 export const wipe = (bytes: Uint8Array | undefined) => bytes?.fill(0);
 
-export abstract class MlsRoom {
+export abstract class MlsEngineAdapter {
   runner = new FunctionRunner();
 
-  public abstract engine: MlsRoomSnapshot["engine"];
-  private state?: MlsRoomSnapshotLight;
+  public abstract engine: MlsEngineAdapterSnapshot["engine"];
+  private state?: MlsEngineAdapterSnapshotLight;
   private pending?: PendingCommit;
 
   constructor(
     public readonly impl: MlsImpl,
-    public readonly store: MlsRoomOptions["store"],
+    public readonly store: MlsEngineAdapterOptions["store"],
   ) {}
 
   // -------------------------------------------------------------------------
@@ -170,11 +170,14 @@ export abstract class MlsRoom {
   }
 
   /** Room vide : appelez ensuite `createGroup` ou `joinGroup`. */
-  static async open(_optins: MlsRoomOptions): Promise<MlsRoom> {
+  static async open(_optins: MlsEngineAdapterOptions): Promise<MlsEngineAdapter> {
     throw new RoomError("ENGINE_FAILURE", "Method not implemented! Use derived class");
   }
 
-  static async restore(_groupId: Uint8Array, _optins: MlsRoomOptions): Promise<MlsRoom> {
+  static async restore(
+    _groupId: Uint8Array,
+    _optins: MlsEngineAdapterOptions,
+  ): Promise<MlsEngineAdapter> {
     throw new RoomError("ENGINE_FAILURE", "Method not implemented! Use derived class");
   }
 
@@ -246,7 +249,7 @@ export abstract class MlsRoom {
   // Composition du groupe (renvoient un commit EN ATTENTE : confirm() / reject())
   // -------------------------------------------------------------------------
 
-  public addMembers(publicKeyPackages: Uint8Array | Uint8Array[]): Promise<MlsRoomCommit> {
+  public addMembers(publicKeyPackages: Uint8Array | Uint8Array[]): Promise<MlsEngineAdapterCommit> {
     return this.inGroup("addMembers", async (state, meta) => {
       publicKeyPackages = Array.isArray(publicKeyPackages)
         ? publicKeyPackages
@@ -275,7 +278,7 @@ export abstract class MlsRoom {
     });
   }
 
-  public removeMember(memberIndex: number): Promise<MlsRoomCommit> {
+  public removeMember(memberIndex: number): Promise<MlsEngineAdapterCommit> {
     return this.inGroup("removeMember", async (state) => {
       if (!Number.isInteger(memberIndex) || memberIndex < 0) {
         throw new RoomError("INVALID_INPUT", "memberIndex doit être un entier positif ou nul");
@@ -291,7 +294,7 @@ export abstract class MlsRoom {
 
   /** Chiffre un message d'application ; renvoie le message à distribuer. */
   public send(
-    content: MlsRoomEngineReceive["content"],
+    content: MlsEngineAdapterReceive["content"],
     options?: { authenticatedData?: Uint8Array },
   ): Promise<Uint8Array> {
     const blob = new TextEncoder().encode(JSON.stringify(content));
@@ -304,26 +307,26 @@ export abstract class MlsRoom {
   }
 
   /** Traite un message reçu (application, commit ou proposal). */
-  public receive(message: Uint8Array): Promise<MlsRoomReceived> {
+  public receive(message: Uint8Array): Promise<MlsEngineAdapterReceived> {
     return this.inGroup("receive", async (state, meta) => {
-      const policy: MlsRoomReceivePolicy = {
+      const policy: MlsEngineAdapterReceivePolicy = {
         maxMembers: meta.kind === "direct" ? DIRECT_ROOM_MAX_MEMBERS : undefined,
       };
       const { next, ...received } = await this.engineReceive(state, message.slice(), policy);
 
       await this.adopt(next);
 
-      return received as MlsRoomReceived;
+      return received as MlsEngineAdapterReceived;
     });
   }
 
   /** Rattrape plusieurs commits MLS, éventuellement reçus dans le désordre. */
-  public catchUp(commits: readonly Uint8Array[]): Promise<MlsRoomReceived[]> {
+  public catchUp(commits: readonly Uint8Array[]): Promise<MlsEngineAdapterReceived[]> {
     return this.engineCatchUp(commits);
   }
 
   /** Renouvelle les clés de l'émetteur (commit vide). */
-  public update(): Promise<MlsRoomCommit> {
+  public update(): Promise<MlsEngineAdapterCommit> {
     return this.inGroup("update", async (state) => this.hold(await this.engineUpdate(state)));
   }
 
@@ -341,7 +344,7 @@ export abstract class MlsRoom {
   // Interne
   // -------------------------------------------------------------------------
 
-  private requireMeta(): MlsRoomSnapshotLight {
+  private requireMeta(): MlsEngineAdapterSnapshotLight {
     if (!this.state) throw new RoomError("NOT_READY", "La room n'a pas encore de groupe");
     return this.state;
   }
@@ -363,12 +366,12 @@ export abstract class MlsRoom {
     return snapshot.state;
   }
 
-  private async adopt(snapshot: MlsRoomSnapshot): Promise<void> {
+  private async adopt(snapshot: MlsEngineAdapterSnapshot): Promise<void> {
     const groupId = snapshot.groupId.slice();
 
     await this.store.snapshot.write({ ...snapshot, groupId });
 
-    const preState: MlsRoomSnapshotLight = Object.assign({}, snapshot, { state: null });
+    const preState: MlsEngineAdapterSnapshotLight = Object.assign({}, snapshot, { state: null });
     this.state = { ...preState, groupId };
 
     // TODO: wipe(snapshot.state);
@@ -376,7 +379,7 @@ export abstract class MlsRoom {
 
   private settle(
     operation: string,
-    order: (pending: PendingCommit) => [MlsRoomSnapshot, MlsRoomSnapshot],
+    order: (pending: PendingCommit) => [MlsEngineAdapterSnapshot, MlsEngineAdapterSnapshot],
   ): Promise<void> {
     return this.runner.run(operation, async () => {
       const pending = this.pending;
@@ -393,7 +396,7 @@ export abstract class MlsRoom {
   /** Opération sur un groupe existant, sans commit en attente. */
   private inGroup<T>(
     operation: string,
-    fn: (state: Uint8Array, meta: MlsRoomSnapshotLight) => Promise<T>,
+    fn: (state: Uint8Array, meta: MlsEngineAdapterSnapshotLight) => Promise<T>,
   ): Promise<T> {
     return this.runner.run(operation, async () => {
       const meta = this.requireMeta();
@@ -409,7 +412,7 @@ export abstract class MlsRoom {
     });
   }
 
-  private hold(step: MlsRoomEngineCommit): MlsRoomCommit {
+  private hold(step: MlsEngineAdapterEngineCommit): MlsEngineAdapterCommit {
     this.pending = { onAccept: step.onAccept, onReject: step.onReject };
     return { commit: step.commit, welcome: step.welcome };
   }
@@ -422,36 +425,36 @@ export abstract class MlsRoom {
     groupId: Uint8Array;
     kind: RoomKind;
     keyPackage: MlsKeyPackage;
-  }): Promise<MlsRoomSnapshot>;
+  }): Promise<MlsEngineAdapterSnapshot>;
 
   protected abstract engineAddMembers(
     state: Uint8Array,
     publicKeyPackages: Uint8Array[],
-  ): Promise<MlsRoomEngineCommit>;
+  ): Promise<MlsEngineAdapterEngineCommit>;
 
   protected abstract engineJoin(input: {
     welcome: Uint8Array;
     keyPackage: MlsKeyPackage;
-  }): Promise<MlsRoomSnapshot>;
+  }): Promise<MlsEngineAdapterSnapshot>;
 
   protected abstract engineRemoveMember(
     state: Uint8Array,
     memberIndex: number,
-  ): Promise<MlsRoomEngineCommit>;
+  ): Promise<MlsEngineAdapterEngineCommit>;
 
-  protected abstract engineUpdate(state: Uint8Array): Promise<MlsRoomEngineCommit>;
+  protected abstract engineUpdate(state: Uint8Array): Promise<MlsEngineAdapterEngineCommit>;
 
   protected abstract engineEncrypt(
     state: Uint8Array,
     content: Uint8Array,
     authenticatedData?: Uint8Array,
-  ): Promise<{ message: Uint8Array; next: MlsRoomSnapshot }>;
+  ): Promise<{ message: Uint8Array; next: MlsEngineAdapterSnapshot }>;
 
   protected abstract engineReceive(
     state: Uint8Array,
     message: Uint8Array,
-    policy: MlsRoomReceivePolicy,
-  ): Promise<MlsRoomEngineReceive>;
+    policy: MlsEngineAdapterReceivePolicy,
+  ): Promise<MlsEngineAdapterReceive>;
 
   /**
    * Rattrape plusieurs epochs à partir de commits éventuellement reçus dans
@@ -459,5 +462,5 @@ export abstract class MlsRoom {
    * */
   protected abstract engineCatchUp(
     commits: readonly Uint8Array<ArrayBufferLike>[],
-  ): Promise<MlsRoomReceived[]>;
+  ): Promise<MlsEngineAdapterReceived[]>;
 }

@@ -22,8 +22,8 @@ import {
   MlsImpl,
   type MlsImplOptions,
   type MlsKeyPackage,
-} from "../impl/mls-impl.js";
-import { RoomError, type RoomKind } from "../room/mls-room.js";
+} from "../mls-engine-impl.js";
+import { RoomError, type RoomKind } from "../mls-engine-adapter.js";
 
 /** Version de ts-mls ciblée par cet adaptateur (informative, voir `engineVersion`). */
 export const TS_MLS_ENGINE_VERSION = "2.0.0";

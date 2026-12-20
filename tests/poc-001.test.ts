@@ -18,8 +18,12 @@ import {
 } from "ts-mls";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DEFAULT_MLS_CIPHERSUITE, type MlsKeyPackage } from "../src/impl/mls-impl.js";
-import { KIND_EXTENSION, TS_MLS_ENGINE_VERSION, TsMlsImpl } from "../src/ts-mls/ts-mls-impl.js";
+import { DEFAULT_MLS_CIPHERSUITE, type MlsKeyPackage } from "../src/mls-engine-impl.js";
+import {
+  KIND_EXTENSION,
+  TS_MLS_ENGINE_VERSION,
+  TsMlsImpl,
+} from "../src/ts-mls/ts-mls-engine-impl.js";
 
 // `verifyKeyPackage` n'est pas exporté publiquement par ts-mls : import interne, réservé aux tests.
 const tsMlsDir = dirname(createRequire(import.meta.url).resolve("ts-mls"));

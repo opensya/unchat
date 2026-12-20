@@ -23,16 +23,16 @@ import {
   type IncomingMessageCallback,
 } from "ts-mls";
 import {
-  MlsRoom,
+  MlsEngineAdapter,
   RoomError,
-  type MlsRoomEngineCommit,
-  type MlsRoomEngineReceive,
-  type MlsRoomOptions,
-  type MlsRoomReceived,
-  type MlsRoomReceivePolicy,
-  type MlsRoomSnapshot,
+  type MlsEngineAdapterEngineCommit,
+  type MlsEngineAdapterReceive,
+  type MlsEngineAdapterOptions,
+  type MlsEngineAdapterReceived,
+  type MlsEngineAdapterReceivePolicy,
+  type MlsEngineAdapterSnapshot,
   type RoomKind,
-} from "../room/mls-room.js";
+} from "../mls-engine-adapter.js";
 import {
   assertKeyPackageConsistent,
   clearPrivateKeyPackage,
@@ -41,10 +41,10 @@ import {
   readKind,
   TS_MLS_ENGINE_VERSION,
   type TsMlsImpl,
-} from "./ts-mls-impl.js";
-import type { MlsKeyPackage } from "../impl/mls-impl.js";
+} from "./ts-mls-engine-impl.js";
+import type { MlsKeyPackage } from "../mls-engine-impl.js";
 
-export interface TsMlsRoomOptions {
+export interface TsMlsEngineAdapterOptions {
   readonly impl: TsMlsImpl;
 }
 
@@ -74,18 +74,18 @@ function parseContent(bytes: Uint8Array): { text?: string } {
   return value as { text?: string };
 }
 
-export class TsMlsRoom extends MlsRoom {
+export class TsMlsEngineAdapter extends MlsEngineAdapter {
   public engine = { name: "ts-mls", version: TS_MLS_ENGINE_VERSION };
 
   private constructor(
     public readonly impl: TsMlsImpl,
-    public readonly store: MlsRoomOptions["store"],
+    public readonly store: MlsEngineAdapterOptions["store"],
   ) {
     super(impl, store);
   }
 
-  static async open({ impl, store }: MlsRoomOptions & TsMlsRoomOptions) {
-    return new TsMlsRoom(impl, store);
+  static async open({ impl, store }: MlsEngineAdapterOptions & TsMlsEngineAdapterOptions) {
+    return new TsMlsEngineAdapter(impl, store);
   }
 
   // static restore() {}
@@ -93,9 +93,9 @@ export class TsMlsRoom extends MlsRoom {
   /** Room restaurée depuis un snapshot produit par `snapshot()`. */
   public static async restore(
     groupId: Uint8Array,
-    options: MlsRoomOptions & TsMlsRoomOptions,
-  ): Promise<TsMlsRoom> {
-    const room = await TsMlsRoom.open(options);
+    options: MlsEngineAdapterOptions & TsMlsEngineAdapterOptions,
+  ): Promise<TsMlsEngineAdapter> {
+    const room = await TsMlsEngineAdapter.open(options);
     await room.restoreSnapshot(groupId);
 
     return room;
@@ -105,7 +105,7 @@ export class TsMlsRoom extends MlsRoom {
     groupId: Uint8Array;
     kind: RoomKind;
     keyPackage: MlsKeyPackage;
-  }): Promise<MlsRoomSnapshot> {
+  }): Promise<MlsEngineAdapterSnapshot> {
     const publicPackage = decodeOrThrow(
       keyPackageDecoder,
       input.keyPackage.publicPackage,
@@ -141,7 +141,7 @@ export class TsMlsRoom extends MlsRoom {
   protected override engineAddMembers(
     state: Uint8Array,
     publicKeyPackages: Uint8Array[],
-  ): Promise<MlsRoomEngineCommit> {
+  ): Promise<MlsEngineAdapterEngineCommit> {
     return this.withClientState(state, async (client) => {
       const context = this.impl.context();
 
@@ -168,7 +168,7 @@ export class TsMlsRoom extends MlsRoom {
   protected override async engineJoin(input: {
     welcome: Uint8Array;
     keyPackage: MlsKeyPackage;
-  }): Promise<MlsRoomSnapshot> {
+  }): Promise<MlsEngineAdapterSnapshot> {
     const message = decodeOrThrow(mlsMessageDecoder, input.welcome, "Welcome");
 
     if (message.wireformat !== wireformats.mls_welcome) {
@@ -205,7 +205,7 @@ export class TsMlsRoom extends MlsRoom {
   protected override engineRemoveMember(
     state: Uint8Array,
     memberIndex: number,
-  ): Promise<MlsRoomEngineCommit> {
+  ): Promise<MlsEngineAdapterEngineCommit> {
     return this.withClientState(state, async (client) =>
       // ts-mls génère automatiquement un UpdatePath pour une proposition
       // `remove` (contrairement aux propositions `add`, `psk` et `reinit`).
@@ -221,7 +221,7 @@ export class TsMlsRoom extends MlsRoom {
     );
   }
 
-  protected override engineUpdate(state: Uint8Array): Promise<MlsRoomEngineCommit> {
+  protected override engineUpdate(state: Uint8Array): Promise<MlsEngineAdapterEngineCommit> {
     return this.withClientState(state, async (client) =>
       // Un commit vide renouvelle les clés de l'émetteur.
       this.commitOf(await createCommit({ context: this.impl.context(), state: client })),
@@ -232,7 +232,7 @@ export class TsMlsRoom extends MlsRoom {
     state: Uint8Array,
     content: Uint8Array,
     authenticatedData?: Uint8Array,
-  ): Promise<{ message: Uint8Array; next: MlsRoomSnapshot }> {
+  ): Promise<{ message: Uint8Array; next: MlsEngineAdapterSnapshot }> {
     return this.withClientState(state, async (client) => {
       const result = await createApplicationMessage({
         context: this.impl.context(),
@@ -251,8 +251,8 @@ export class TsMlsRoom extends MlsRoom {
   protected override engineReceive(
     state: Uint8Array,
     messageBytes: Uint8Array,
-    policy: MlsRoomReceivePolicy,
-  ): Promise<MlsRoomEngineReceive> {
+    policy: MlsEngineAdapterReceivePolicy,
+  ): Promise<MlsEngineAdapterReceive> {
     return this.withClientState(state, async (client) => {
       const message = decodeOrThrow(mlsMessageDecoder, messageBytes, "Message MLS");
       if (
@@ -342,7 +342,7 @@ export class TsMlsRoom extends MlsRoom {
    */
   protected override async engineCatchUp(
     commits: readonly Uint8Array[],
-  ): Promise<MlsRoomReceived[]> {
+  ): Promise<MlsEngineAdapterReceived[]> {
     const ordered = commits.map((bytes, index) => {
       const message = decodeOrThrow(mlsMessageDecoder, bytes.slice(), "Commit MLS");
 
@@ -371,7 +371,7 @@ export class TsMlsRoom extends MlsRoom {
 
     ordered.sort((a, b) => (a.epoch < b.epoch ? -1 : a.epoch > b.epoch ? 1 : a.index - b.index));
 
-    const received: MlsRoomReceived[] = [];
+    const received: MlsEngineAdapterReceived[] = [];
     for (const commit of ordered) received.push(await this.receive(commit.bytes));
 
     return received;
@@ -381,7 +381,7 @@ export class TsMlsRoom extends MlsRoom {
   // Interne
   // =========================================================================
 
-  private stepOf(client: ClientState): MlsRoomSnapshot {
+  private stepOf(client: ClientState): MlsEngineAdapterSnapshot {
     return {
       engine: this.engine,
       groupId: client.groupContext.groupId.slice(),
@@ -393,7 +393,7 @@ export class TsMlsRoom extends MlsRoom {
   }
 
   /** Sérialise les deux issues d'un commit, puis efface les secrets consommés. */
-  private commitOf(result: CreateCommitResult, welcome?: Uint8Array): MlsRoomEngineCommit {
+  private commitOf(result: CreateCommitResult, welcome?: Uint8Array): MlsEngineAdapterEngineCommit {
     const commit = {
       commit: encode(mlsMessageEncoder, result.commit),
       welcome,
@@ -410,7 +410,7 @@ export class TsMlsRoom extends MlsRoom {
   /** Refuse tout message qui ferait dépasser `policy.maxMembers`. */
   private incomingPolicy(
     client: ClientState,
-    policy: MlsRoomReceivePolicy,
+    policy: MlsEngineAdapterReceivePolicy,
   ): IncomingMessageCallback | undefined {
     const { maxMembers } = policy;
     if (maxMembers === undefined) return undefined;
