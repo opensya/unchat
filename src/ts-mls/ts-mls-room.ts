@@ -159,6 +159,8 @@ export class TsMlsRoom extends MlsRoom {
     );
 
     try {
+      await assertKeyPackageConsistent(this.impl.impl, publicPackage, privatePackage);
+
       // Le ratchet tree est dans le Welcome (ratchetTreeExtension: true côté émetteur).
       const state = await joinGroup({
         context: this.impl.context(),
