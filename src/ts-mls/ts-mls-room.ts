@@ -46,6 +46,32 @@ export interface TsMlsRoomOptions {
   readonly impl: TsMlsImpl;
 }
 
+/**
+ * Décode le clair d'un message d'application. Il vient d'un autre membre : rien n'est présumé.
+ * (À faire évoluer avec le support des audios et documents.)
+ */
+function parseContent(bytes: Uint8Array): { text?: string } {
+  let value: unknown;
+
+  try {
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch (cause) {
+    throw new RoomError("INVALID_INPUT", "Contenu du message illisible", { cause });
+  }
+
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new RoomError("INVALID_INPUT", "Le contenu du message doit être un objet");
+  }
+
+  const { text } = value as { text?: unknown };
+
+  if (text !== undefined && typeof text !== "string") {
+    throw new RoomError("INVALID_INPUT", "Le champ « text » doit être une chaîne");
+  }
+
+  return value as { text?: string };
+}
+
 export class TsMlsRoom extends MlsRoom {
   public engine = { name: "ts-mls", version: TS_MLS_ENGINE_VERSION };
 
@@ -247,7 +273,7 @@ export class TsMlsRoom extends MlsRoom {
       if (result.kind === "applicationMessage") {
         return {
           kind: "application" as const,
-          content: JSON.parse(new TextDecoder().decode(result.message.slice())),
+          content: parseContent(result.message),
           authenticatedData: result.aad.slice(),
           senderIndex: result.senderLeafIndex,
           rejected: false,
