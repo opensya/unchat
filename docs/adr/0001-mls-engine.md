@@ -14,7 +14,7 @@ Les candidats étudiés sont `ts-mls`, OpenMLS, mls-rs, MLS++ et mls-kmp.
 
 ## Décision
 
-Le moteur MLS initial de `@opensya/e2ee-client` sera `ts-mls`.
+Le moteur MLS initial de `@opensya/unchat-client` sera `ts-mls`.
 
 La suite cryptographique utilisée par défaut en production sera :
 
@@ -64,7 +64,7 @@ La décision ne pourra être considérée comme prête pour une utilisation de p
 
 ```mermaid
 flowchart LR
-    application["Application intégratrice"] --> client["@opensya/e2ee-client"]
+    application["Application intégratrice"] --> client["@opensya/unchat-client"]
     client --> adapter["Adaptateur ts-mls"]
     adapter --> mls["Moteur MLS"]
     client --> keystore["KeyStore"]
