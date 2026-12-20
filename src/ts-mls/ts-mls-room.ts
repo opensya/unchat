@@ -28,6 +28,7 @@ import {
   type MlsRoomEngineCommit,
   type MlsRoomEngineReceive,
   type MlsRoomOptions,
+  type MlsRoomReceived,
   type MlsRoomReceivePolicy,
   type MlsRoomSnapshot,
   type RoomKind,
@@ -333,6 +334,47 @@ export class TsMlsRoom extends MlsRoom {
         content: {},
       };
     });
+  }
+
+  /**
+   * Rattrape plusieurs epochs à partir de commits éventuellement reçus dans
+   * le désordre. Les commits sont appliqués dans l'ordre de leur epoch.
+   */
+  protected override async engineCatchUp(
+    commits: readonly Uint8Array[],
+  ): Promise<MlsRoomReceived[]> {
+    const ordered = commits.map((bytes, index) => {
+      const message = decodeOrThrow(mlsMessageDecoder, bytes.slice(), "Commit MLS");
+
+      if (
+        message.wireformat !== wireformats.mls_private_message &&
+        message.wireformat !== wireformats.mls_public_message
+      ) {
+        throw new RoomError("INVALID_INPUT", "Le rattrapage attend uniquement des commits MLS");
+      }
+
+      const epoch =
+        message.wireformat === wireformats.mls_private_message
+          ? message.privateMessage.epoch
+          : message.publicMessage.content.epoch;
+      const contentType =
+        message.wireformat === wireformats.mls_private_message
+          ? message.privateMessage.contentType
+          : message.publicMessage.content.contentType;
+
+      if (contentType !== contentTypes.commit) {
+        throw new RoomError("INVALID_INPUT", "Le rattrapage attend uniquement des commits MLS");
+      }
+
+      return { bytes: bytes.slice(), epoch, index };
+    });
+
+    ordered.sort((a, b) => (a.epoch < b.epoch ? -1 : a.epoch > b.epoch ? 1 : a.index - b.index));
+
+    const received: MlsRoomReceived[] = [];
+    for (const commit of ordered) received.push(await this.receive(commit.bytes));
+
+    return received;
   }
 
   // =========================================================================

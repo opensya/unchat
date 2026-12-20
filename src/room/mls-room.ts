@@ -317,6 +317,11 @@ export abstract class MlsRoom {
     });
   }
 
+  /** Rattrape plusieurs commits MLS, éventuellement reçus dans le désordre. */
+  public catchUp(commits: readonly Uint8Array[]): Promise<MlsRoomReceived[]> {
+    return this.engineCatchUp(commits);
+  }
+
   /** Renouvelle les clés de l'émetteur (commit vide). */
   public update(): Promise<MlsRoomCommit> {
     return this.inGroup("update", async (state) => this.hold(await this.engineUpdate(state)));
@@ -447,4 +452,12 @@ export abstract class MlsRoom {
     message: Uint8Array,
     policy: MlsRoomReceivePolicy,
   ): Promise<MlsRoomEngineReceive>;
+
+  /**
+   * Rattrape plusieurs epochs à partir de commits éventuellement reçus dans
+   * le désordre. Les commits sont appliqués dans l'ordre de leur epoch.
+   * */
+  protected abstract engineCatchUp(
+    commits: readonly Uint8Array<ArrayBufferLike>[],
+  ): Promise<MlsRoomReceived[]>;
 }

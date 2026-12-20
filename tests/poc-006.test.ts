@@ -554,6 +554,25 @@ describe("POC-006 — rotation des secrets", () => {
       expect(authenticatorOf(g.bob)).toBe(authenticatorOf(g.alice));
     });
 
+    it("rattrape plusieurs epochs avec des commits reçus dans le désordre", async () => {
+      const g = await group();
+      const first = await g.alice.room.update();
+      await g.alice.room.confirm();
+      const second = await g.alice.room.update();
+      await g.alice.room.confirm();
+      const third = await g.alice.room.update();
+      await g.alice.room.confirm();
+
+      const received = await g.bob.room.catchUp([third.commit, first.commit, second.commit]);
+
+      expect(received).toHaveLength(3);
+      expect(received.every((message) => message.kind === "commit" && !message.rejected)).toBe(
+        true,
+      );
+      expect(g.bob.room.epoch).toBe(4n);
+      expect(authenticatorOf(g.bob)).toBe(authenticatorOf(g.alice));
+    });
+
     it("garde l'état si l'écriture échoue à la réception, puis retraite le même commit", async () => {
       let fail = false;
       const a = memoryStore();
