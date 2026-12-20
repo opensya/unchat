@@ -415,8 +415,13 @@ describe("POC-006 — rotation des secrets", () => {
       const late = await g.bob.room.send({ text: "après rotation" });
 
       const stuck = bytesOf(attacker);
-      for (const bytes of [nextBobCommit.commit, late]) {
-        expect((await outcome(attacker.room.receive(bytes.slice()))).ok).toBe(false);
+      for (const [bytes, staleCommit] of [
+        [nextBobCommit.commit, true],
+        [late, false],
+      ] as const) {
+        const result = await outcome(attacker.room.receive(bytes.slice()));
+        expect(result.ok).toBe(staleCommit);
+        if (staleCommit && result.ok) expect(result.value.rejected).toBe(true);
       }
       expect(bytesOf(attacker)).toBe(stuck);
       expect(attacker.room.epoch).toBe(2n);
@@ -496,7 +501,9 @@ describe("POC-006 — rotation des secrets", () => {
       const { commit } = await rotate(g.alice, [g.bob]);
       const before = bytesOf(g.bob);
 
-      expect((await outcome(g.bob.room.receive(commit.slice()))).ok).toBe(false);
+      const result = await outcome(g.bob.room.receive(commit.slice()));
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value.rejected).toBe(true);
       expect(g.bob.room.epoch).toBe(2n);
       expect(bytesOf(g.bob)).toBe(before);
     });
@@ -506,7 +513,9 @@ describe("POC-006 — rotation des secrets", () => {
       const { commit } = await rotate(g.alice, [g.bob]);
       const before = bytesOf(g.alice);
 
-      expect((await outcome(g.alice.room.receive(commit.slice()))).ok).toBe(false);
+      const result = await outcome(g.alice.room.receive(commit.slice()));
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value.rejected).toBe(true);
       expect(bytesOf(g.alice)).toBe(before);
     });
 
@@ -533,7 +542,9 @@ describe("POC-006 — rotation des secrets", () => {
       await g.alice.room.confirm();
       const before = bytesOf(g.bob);
 
-      expect((await outcome(g.bob.room.receive(second.commit.slice()))).ok).toBe(false);
+      const result = await outcome(g.bob.room.receive(second.commit.slice()));
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.value.rejected).toBe(true);
       expect(g.bob.room.epoch).toBe(1n);
       expect(bytesOf(g.bob)).toBe(before);
 

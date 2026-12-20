@@ -4,6 +4,7 @@ import {
   createApplicationMessage,
   createCommit,
   createGroup,
+  contentTypes,
   defaultProposalTypes,
   encode,
   getGroupMembers,
@@ -205,6 +206,8 @@ export class TsMlsRoom extends MlsRoom {
     memberIndex: number,
   ): Promise<MlsRoomEngineCommit> {
     return this.withClientState(state, async (client) =>
+      // ts-mls génère automatiquement un UpdatePath pour une proposition
+      // `remove` (contrairement aux propositions `add`, `psk` et `reinit`).
       this.commitOf(
         await createCommit({
           context: this.impl.context(),
@@ -259,6 +262,42 @@ export class TsMlsRoom extends MlsRoom {
           "INVALID_INPUT",
           "Seuls les messages privés et publics se traitent ici",
         );
+      }
+
+      // Un commit ne peut pas être appliqué hors ordre : il faut d'abord
+      // recevoir les commits intermédiaires. Un commit d'une ancienne epoch
+      // est un replay tardif. Dans les deux cas, on l'ignore sans modifier
+      // l'état afin que l'appelant puisse le remettre en file ou le supprimer.
+      const envelope =
+        message.wireformat === wireformats.mls_private_message
+          ? {
+              epoch: message.privateMessage.epoch,
+              groupId: message.privateMessage.groupId,
+              contentType: message.privateMessage.contentType,
+              authenticatedData: message.privateMessage.authenticatedData,
+            }
+          : {
+              epoch: message.publicMessage.content.epoch,
+              groupId: message.publicMessage.content.groupId,
+              contentType: message.publicMessage.content.contentType,
+              authenticatedData: message.publicMessage.content.authenticatedData,
+            };
+      const sameGroup =
+        envelope.groupId.length === client.groupContext.groupId.length &&
+        envelope.groupId.every((byte, index) => byte === client.groupContext.groupId[index]);
+
+      if (
+        sameGroup &&
+        envelope.contentType === contentTypes.commit &&
+        envelope.epoch !== client.groupContext.epoch
+      ) {
+        return {
+          kind: "commit" as const,
+          authenticatedData: envelope.authenticatedData.slice(),
+          rejected: true,
+          next: this.stepOf(client),
+          content: {},
+        };
       }
 
       const result = await processMessage({
