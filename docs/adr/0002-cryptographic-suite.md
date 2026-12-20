@@ -1,7 +1,7 @@
 # ADR-0002 — Suite cryptographique MLS initiale
 
 **Statut :** accepté sous conditions  
-**Issue :** SPEC-003  
+**Issue :** [SPEC-003](https://github.com/opensya/unchat/issues/3)  
 **Date :** 20 décembre 2026
 
 ## Contexte

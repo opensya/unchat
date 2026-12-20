@@ -1,6 +1,6 @@
 # Flux protocolaires
 
-**Issue :** SPEC-003
+**Issue :** [SPEC-003](https://github.com/opensya/unchat/issues/3)
 
 Les flux suivants décrivent les échanges entre appareils et service de livraison. Le serveur transporte et coordonne les données, mais ne déchiffre pas le contenu.
 

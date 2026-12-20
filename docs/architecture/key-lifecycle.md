@@ -1,6 +1,6 @@
 # Cycle de vie des clés et des états MLS
 
-**Issue :** SPEC-003
+**Issue :** [SPEC-003](https://github.com/opensya/unchat/issues/3)
 
 ## 1. Identité cryptographique
 

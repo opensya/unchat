@@ -1,6 +1,6 @@
 # Architecture cryptographique
 
-**Issue :** SPEC-003  
+**Issue :** [SPEC-003](https://github.com/opensya/unchat/issues/3)
 **Statut :** spécification initiale basée sur la branche `v0`
 
 ## 1. Décision générale
