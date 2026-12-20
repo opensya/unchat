@@ -1,0 +1,23 @@
+{
+  "name": "unchat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Infrastructure de chiffrement de bout en bout pour JavaScript",
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --recursive --if-present run build",
+    "clean": "pnpm --recursive --if-present run clean",
+    "dev": "pnpm --recursive --if-present run dev",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint .",
+    "test": "pnpm --recursive --if-present run test",
+    "typecheck": "pnpm --recursive --if-present run typecheck"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.0.2"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

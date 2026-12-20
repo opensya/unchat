@@ -1,0 +1,29 @@
+{
+  "name": "@opensya/unchat-server",
+  "version": "0.1.0",
+  "description": "Composants serveur non déchiffrants de l'infrastructure E2EE",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "tsc -p tsconfig.json --build --clean",
+    "typecheck": "tsc -p tsconfig.json --noEmit --tsBuildInfoFile /tmp/opensya-unchat-server.tsbuildinfo",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@opensya/unchat-shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  }
+}

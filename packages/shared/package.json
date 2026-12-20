@@ -1,0 +1,22 @@
+{
+  "name": "@opensya/unchat-shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types partagés internes de l'infrastructure E2EE",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "tsc -p tsconfig.json --build --clean",
+    "typecheck": "tsc -p tsconfig.json --noEmit --tsBuildInfoFile /tmp/opensya-unchat-shared.tsbuildinfo"
+  }
+}

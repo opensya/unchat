@@ -11,14 +11,14 @@ L'infrastructure sépare les opérations exécutées sur les appareils des opér
 flowchart TB
     subgraph appareil["Appareil autorisé"]
         app["Application intégratrice"]
-        client["@opensya/e2ee-client"]
+        client["@opensya/unchat-client"]
         secrets[("Clés privées<br/>État MLS<br/>Données en clair")]
         app --> client
         client --> secrets
     end
 
     subgraph serveur["Infrastructure serveur"]
-        server["@opensya/e2ee-server"]
+        server["@opensya/unchat-server"]
         public[("Registres publics<br/>KeyPackages<br/>Messages chiffrés")]
         server --> public
     end
