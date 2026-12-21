@@ -64,6 +64,11 @@ Les secrets, clés privées, plaintexts et tokens ne doivent jamais être écrit
 dans les journaux. Les erreurs publiques doivent être nettoyées avant d'être
 transmises à l'application intégratrice.
 
+Le contrat commun [`Logger`](../../packages/shared/src/logger.ts) impose des
+événements structurés et des erreurs nettoyées. Une implémentation peut
+rediriger ces événements vers une solution de logs, mais elle ne doit jamais
+accepter directement un objet `Error` brut ou une donnée secrète.
+
 ## 5. Règles d'architecture
 
 - `@opensya/unchat-shared` ne dépend d'aucun package interne.
