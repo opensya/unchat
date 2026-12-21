@@ -14,19 +14,19 @@ Le serveur est considéré comme potentiellement compromis ou malveillant. Il pe
 
 ## 2. Actifs à protéger
 
-| Actif | Exemple | Confidentialité | Intégrité / authenticité |
-|---|---|---:|---:|
-| Clés privées d'appareil | clés de signature et d'initiation | critique | critique |
-| Secrets MLS | secrets de groupe, secrets d'epoch | critique | critique |
-| État MLS | arbre, epoch, secrets dérivés, fenêtres de rejeu | critique | critique |
-| Clés privées de KeyPackages | clés correspondant aux KeyPackages publiés | critique | critique |
-| Données applicatives | messages, objets métier, fichiers en clair | critique | critique |
-| Clés de fichiers et d'archives | clés d'enveloppe et secrets d'archive | critique | critique |
-| Clés de récupération | secrets permettant de restaurer des archives | critique | critique |
-| Identités et Credentials | associations utilisateur/appareil/clés | élevée | critique |
-| Données publiques de coordination | KeyPackages, commits, epochs, statuts | variable | critique |
-| Métadonnées | identifiants, ordre, taille, présence et disponibilité | variable | élevée |
-| Dépendances et artefacts | moteur MLS, fournisseur crypto, bundle JavaScript | élevée | critique |
+| Actif                             | Exemple                                                | Confidentialité | Intégrité / authenticité |
+| --------------------------------- | ------------------------------------------------------ | --------------: | -----------------------: |
+| Clés privées d'appareil           | clés de signature et d'initiation                      |        critique |                 critique |
+| Secrets MLS                       | secrets de groupe, secrets d'epoch                     |        critique |                 critique |
+| État MLS                          | arbre, epoch, secrets dérivés, fenêtres de rejeu       |        critique |                 critique |
+| Clés privées de KeyPackages       | clés correspondant aux KeyPackages publiés             |        critique |                 critique |
+| Données applicatives              | messages, objets métier, fichiers en clair             |        critique |                 critique |
+| Clés de fichiers et d'archives    | clés d'enveloppe et secrets d'archive                  |        critique |                 critique |
+| Clés de récupération              | secrets permettant de restaurer des archives           |        critique |                 critique |
+| Identités et Credentials          | associations utilisateur/appareil/clés                 |          élevée |                 critique |
+| Données publiques de coordination | KeyPackages, commits, epochs, statuts                  |        variable |                 critique |
+| Métadonnées                       | identifiants, ordre, taille, présence et disponibilité |        variable |                   élevée |
+| Dépendances et artefacts          | moteur MLS, fournisseur crypto, bundle JavaScript      |          élevée |                 critique |
 
 Les données publiques ne sont pas nécessairement secrètes, mais leur authenticité et leur cohérence peuvent être essentielles à la sécurité.
 

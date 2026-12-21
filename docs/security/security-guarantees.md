@@ -87,17 +87,17 @@ Le projet ne garantit pas :
 
 ## 6. Matrice synthétique
 
-| Propriété | Garantie attendue | Condition principale |
-|---|---|---|
-| Confidentialité du contenu | Oui | Appareils et code client non compromis |
-| Intégrité du contenu | Oui | Validation AEAD / MLS réussie |
-| Authenticité cryptographique | Oui | Credentials et état vérifiés |
-| Forward Secrecy | Oui, conditionnelle | Rotation, suppression et absence de rollback |
-| Post-Compromise Security | Oui, conditionnelle | Mise à jour MLS après reprise de contrôle |
-| Résistance au serveur curieux | Oui pour le contenu | Secrets conservés côté client |
-| Disponibilité | Non garantie | Le serveur peut supprimer ou retarder |
-| Transparence des clés | À fournir selon le protocole retenu | Preuves et vérifications implémentées |
-| Résistance quantique | Non dans la première version | Évolution future à spécifier |
+| Propriété                     | Garantie attendue                   | Condition principale                         |
+| ----------------------------- | ----------------------------------- | -------------------------------------------- |
+| Confidentialité du contenu    | Oui                                 | Appareils et code client non compromis       |
+| Intégrité du contenu          | Oui                                 | Validation AEAD / MLS réussie                |
+| Authenticité cryptographique  | Oui                                 | Credentials et état vérifiés                 |
+| Forward Secrecy               | Oui, conditionnelle                 | Rotation, suppression et absence de rollback |
+| Post-Compromise Security      | Oui, conditionnelle                 | Mise à jour MLS après reprise de contrôle    |
+| Résistance au serveur curieux | Oui pour le contenu                 | Secrets conservés côté client                |
+| Disponibilité                 | Non garantie                        | Le serveur peut supprimer ou retarder        |
+| Transparence des clés         | À fournir selon le protocole retenu | Preuves et vérifications implémentées        |
+| Résistance quantique          | Non dans la première version        | Évolution future à spécifier                 |
 
 ## 7. Critères de validation
 

@@ -161,19 +161,19 @@ La liste du groupe de travail MLS recense notamment OpenMLS, mls-rs, MLS++, ts-m
 
 ## 4. Matrice comparative
 
-| Critère | ts-mls | OpenMLS | mls-rs | MLS++ | mls-kmp |
-|---|---:|---:|---:|---:|---:|
-| RFC 9420 | À valider par notre suite | Élevé | Élevé | Élevé | À valider par notre suite |
-| TypeScript natif | Oui | Non | Non | Non | Non |
-| Node.js | Direct | Via WASM | Via WASM | Binding nécessaire | Via JS/Wasm |
-| Navigateur | Direct | Via WASM | Via WASM | Binding/WASM à construire | Via Wasm/JS |
-| Suite principale | Oui | Oui | Oui | À valider | Oui |
-| KeyPackages et groupes | Oui | Oui | Oui | Oui | Oui |
-| Stockage configurable | À fournir autour du moteur | Disponible selon provider | Disponible selon provider | À étudier | À étudier |
-| Credentials personnalisables | À vérifier et adapter | Oui | Oui | À étudier | Oui |
-| Intégration npm | Simple | Complexe | Complexe | Complexe | Complexe |
-| Audit formel | Non | À vérifier | Non annoncé | À vérifier | Non annoncé |
-| Rôle recommandé | Moteur principal | Référence / alternative | Alternative principale | Interopérabilité | Veille |
+| Critère                      |                     ts-mls |                   OpenMLS |                    mls-rs |                     MLS++ |                   mls-kmp |
+| ---------------------------- | -------------------------: | ------------------------: | ------------------------: | ------------------------: | ------------------------: |
+| RFC 9420                     |  À valider par notre suite |                     Élevé |                     Élevé |                     Élevé | À valider par notre suite |
+| TypeScript natif             |                        Oui |                       Non |                       Non |                       Non |                       Non |
+| Node.js                      |                     Direct |                  Via WASM |                  Via WASM |        Binding nécessaire |               Via JS/Wasm |
+| Navigateur                   |                     Direct |                  Via WASM |                  Via WASM | Binding/WASM à construire |               Via Wasm/JS |
+| Suite principale             |                        Oui |                       Oui |                       Oui |                 À valider |                       Oui |
+| KeyPackages et groupes       |                        Oui |                       Oui |                       Oui |                       Oui |                       Oui |
+| Stockage configurable        | À fournir autour du moteur | Disponible selon provider | Disponible selon provider |                 À étudier |                 À étudier |
+| Credentials personnalisables |      À vérifier et adapter |                       Oui |                       Oui |                 À étudier |                       Oui |
+| Intégration npm              |                     Simple |                  Complexe |                  Complexe |                  Complexe |                  Complexe |
+| Audit formel                 |                        Non |                À vérifier |               Non annoncé |                À vérifier |               Non annoncé |
+| Rôle recommandé              |           Moteur principal |   Référence / alternative |    Alternative principale |          Interopérabilité |                    Veille |
 
 ## 5. Résultat de la preuve de concept utilisateur
 

@@ -42,22 +42,22 @@ MLS_256_XWING_AES256GCM_SHA512_Ed25519
 
 ## Scénarios obligatoires
 
-| Identifiant | Scénario | État |
-|---|---|---|
-| POC-001 | Génération de deux identités et KeyPackages | À exécuter |
-| POC-002 | Création d'un groupe MLS | À exécuter |
-| POC-003 | Ajout d'un membre hors ligne | À exécuter |
-| POC-004 | Traitement d'un Welcome | À exécuter |
-| POC-005 | Chiffrement et déchiffrement d'un message | À exécuter |
-| POC-006 | Rotation des secrets | À exécuter |
-| POC-007 | Suppression avec UpdatePath | À exécuter |
-| POC-008 | Messages reçus dans le désordre | À exécuter |
-| POC-009 | Rattrapage de plusieurs epochs | À exécuter |
-| POC-010 | Sérialisation et restauration contrôlée | À exécuter |
-| POC-011 | Exécution Node.js | À exécuter |
-| POC-012 | Exécution navigateur | À exécuter |
-| POC-013 | Interopérabilité avec une implémentation indépendante | À exécuter |
-| POC-014 | Interruption avant et après persistance | À exécuter |
+| Identifiant | Scénario                                              | État       |
+| ----------- | ----------------------------------------------------- | ---------- |
+| POC-001     | Génération de deux identités et KeyPackages           | À exécuter |
+| POC-002     | Création d'un groupe MLS                              | À exécuter |
+| POC-003     | Ajout d'un membre hors ligne                          | À exécuter |
+| POC-004     | Traitement d'un Welcome                               | À exécuter |
+| POC-005     | Chiffrement et déchiffrement d'un message             | À exécuter |
+| POC-006     | Rotation des secrets                                  | À exécuter |
+| POC-007     | Suppression avec UpdatePath                           | À exécuter |
+| POC-008     | Messages reçus dans le désordre                       | À exécuter |
+| POC-009     | Rattrapage de plusieurs epochs                        | À exécuter |
+| POC-010     | Sérialisation et restauration contrôlée               | À exécuter |
+| POC-011     | Exécution Node.js                                     | À exécuter |
+| POC-012     | Exécution navigateur                                  | À exécuter |
+| POC-013     | Interopérabilité avec une implémentation indépendante | À exécuter |
+| POC-014     | Interruption avant et après persistance               | À exécuter |
 
 ## Résultat préliminaire
 

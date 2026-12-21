@@ -93,16 +93,16 @@ Le choix de `ts-mls` ne fournit pas automatiquement :
 
 ## Risques et mesures
 
-| Risque | Mesure |
-|---|---|
-| Vulnérabilité dans le moteur | Suivi des advisories, version épinglée, tests de non-régression et audit indépendant |
-| Couverture RFC incomplète | Vecteurs officiels et interopérabilité OpenMLS/mls-rs |
-| Erreur de gestion d'état | StateStore transactionnel et tests d'interruption |
-| Réutilisation de secrets | Traitement obligatoire des valeurs `consumed` et effacement best-effort |
-| Credential non authentifié | AuthenticationService explicite et refus des Credentials de test |
-| Suite non interopérable | Suite standard obligatoire en production ; suites privées uniquement en expérimentation |
-| Abandon ou changement du projet amont | Encapsulation, suivi de version et possibilité de fork documentée |
-| Limites de JavaScript | Documentation des garanties d'effacement et minimisation de l'exposition mémoire |
+| Risque                                | Mesure                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| Vulnérabilité dans le moteur          | Suivi des advisories, version épinglée, tests de non-régression et audit indépendant    |
+| Couverture RFC incomplète             | Vecteurs officiels et interopérabilité OpenMLS/mls-rs                                   |
+| Erreur de gestion d'état              | StateStore transactionnel et tests d'interruption                                       |
+| Réutilisation de secrets              | Traitement obligatoire des valeurs `consumed` et effacement best-effort                 |
+| Credential non authentifié            | AuthenticationService explicite et refus des Credentials de test                        |
+| Suite non interopérable               | Suite standard obligatoire en production ; suites privées uniquement en expérimentation |
+| Abandon ou changement du projet amont | Encapsulation, suivi de version et possibilité de fork documentée                       |
+| Limites de JavaScript                 | Documentation des garanties d'effacement et minimisation de l'exposition mémoire        |
 
 ## Alternatives rejetées
 

@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "typescript", "promise"],
+  "env": {
+    "es2022": true,
+    "node": true
+  },
+  "ignorePatterns": ["dist/", "coverage/", "node_modules/", "*.tsbuildinfo"],
+  "rules": {
+    "eqeqeq": "error",
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-unsafe-finally": "error",
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "Math",
+        "property": "random",
+        "message": "Utiliser une source d'aléa cryptographiquement sûre."
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-non-null-assertion": "error",
+    "import/no-cycle": "error",
+    "promise/catch-or-return": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/shared/src/**/*.ts", "packages/client/src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["node:*"]
+          }
+        ],
+        "import/no-nodejs-modules": "error"
+      }
+    },
+    {
+      "files": ["packages/**/*.ts"],
+      "rules": {
+        "no-console": "error"
+      }
+    }
+  ]
+}
