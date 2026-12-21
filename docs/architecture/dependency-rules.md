@@ -11,16 +11,16 @@ fonctionnelles de franchir les frontières de sécurité du monorepo.
 
 Les règles s'appliquent aux trois packages :
 
-- `@opensya/unchat-client` ;
-- `@opensya/unchat-server` ;
-- `@opensya/unchat-shared`.
+- `@unchatjs/client` ;
+- `@unchatjs/server` ;
+- `@unchatjs/shared`.
 
 ## 2. Graphe de dépendances autorisé
 
 ```mermaid
 flowchart TB
-    client["@opensya/unchat-client"] --> shared["@opensya/unchat-shared"]
-    server["@opensya/unchat-server"] --> shared
+    client["@unchatjs/client"] --> shared["@unchatjs/shared"]
+    server["@unchatjs/server"] --> shared
     client --> clientPorts["Ports et adaptateurs injectés"]
     server --> serverPorts["Ports et adaptateurs injectés"]
     application["Application intégratrice"] --> client
@@ -37,7 +37,7 @@ imports TypeScript.
 
 ### R1 — `shared` reste indépendant
 
-`@opensya/unchat-shared` ne peut dépendre d'aucun package interne et ne peut
+`@unchatjs/shared` ne peut dépendre d'aucun package interne et ne peut
 importer aucun moteur MLS.
 
 Il peut contenir uniquement :
@@ -50,16 +50,16 @@ Il peut contenir uniquement :
 
 ### R2 — Le client ne dépend pas du serveur
 
-`@opensya/unchat-client` peut dépendre de `@opensya/unchat-shared`, mais jamais
-de `@opensya/unchat-server`.
+`@unchatjs/client` peut dépendre de `@unchatjs/shared`, mais jamais
+de `@unchatjs/server`.
 
 Le client reçoit les services réseau, de stockage, d'authentification et de
 transparence par injection de dépendances ou par ports.
 
 ### R3 — Le serveur ne dépend pas du client
 
-`@opensya/unchat-server` peut dépendre de `@opensya/unchat-shared`, mais jamais
-de `@opensya/unchat-client`.
+`@unchatjs/server` peut dépendre de `@unchatjs/shared`, mais jamais
+de `@unchatjs/client`.
 
 Le serveur ne doit pas importer le moteur MLS, l'adaptateur MLS ou un module
 qui détient une clé privée.
@@ -95,13 +95,13 @@ imports vers des chemins internes d'un autre package sont interdits.
 Exemple autorisé :
 
 ```ts
-import type { PackageBoundary } from "@opensya/unchat-shared";
+import type { PackageBoundary } from "@unchatjs/shared";
 ```
 
 Exemple interdit :
 
 ```ts
-import { internalStore } from "@opensya/unchat-server/src/storage/internal.js";
+import { internalStore } from "@unchatjs/server/src/storage/internal.js";
 ```
 
 ### R7 — Les dépendances de production sont justifiées
@@ -120,17 +120,17 @@ de développement.
 ### R8 — Aucune dépendance circulaire
 
 Le graphe des packages doit rester acyclique. Les contrats communs sont
-déplacés dans `shared` plutôt que de créer une dépendance circulaire entre le
+déplacés dans `@unchatjs/shared` plutôt que de créer une dépendance circulaire entre le
 client et le serveur.
 
 ## 4. Matrice des dépendances
 
-| Package                  | Peut importer                                | Ne doit pas importer                                           |
-| ------------------------ | -------------------------------------------- | -------------------------------------------------------------- |
-| `@opensya/unchat-shared` | API standard du langage                      | client, serveur, moteur MLS, framework, base de données        |
-| `@opensya/unchat-client` | shared, adaptateur MLS interne, ports        | serveur, implémentation de transport, base de données concrète |
-| `@opensya/unchat-server` | shared, ports de livraison et de persistance | client, moteur MLS, clés privées, logique de déchiffrement     |
-| Application intégratrice | client, serveur, adaptateurs                 | modules internes non exportés                                  |
+| Package                  | Peut importer                                            | Ne doit pas importer                                           |
+| ------------------------ | -------------------------------------------------------- | -------------------------------------------------------------- |
+| `@unchatjs/shared`       | API standard du langage                                  | client, serveur, moteur MLS, framework, base de données        |
+| `@unchatjs/client`       | `@unchatjs/shared`, adaptateur MLS interne, ports        | serveur, implémentation de transport, base de données concrète |
+| `@unchatjs/server`       | `@unchatjs/shared`, ports de livraison et de persistance | client, moteur MLS, clés privées, logique de déchiffrement     |
+| Application intégratrice | client, serveur, adaptateurs                             | modules internes non exportés                                  |
 
 ## 5. Contrôles automatisés
 

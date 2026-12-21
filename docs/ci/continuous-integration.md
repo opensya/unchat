@@ -38,8 +38,12 @@ Chaque version exécute :
 
 1. l'installation reproductible avec `pnpm install --frozen-lockfile` ;
 2. `pnpm run quality` : style, lint, formatage, tests et typage ;
-3. `pnpm run build` ;
-4. la vérification des fichiers distribués dans `packages/*/dist/`.
+
+Le build de distribution avec tsdown, la vérification des fichiers `dist/` et
+le test d'installation hors monorepo sont exécutés sur Node.js 22. Le choix de
+Node.js 22 pour ce job vient de la version de tsdown retenue, tandis que les
+packages produits ciblent Node.js 20 et restent validés par le typecheck sur la
+matrice complète.
 
 ### Navigateur
 

@@ -52,13 +52,19 @@ jobs:
         run: pnpm run quality
 
       - name: Compiler les distributions
+        if: matrix.node-version == '22.x'
         run: pnpm run build
 
       - name: Vérifier les artefacts de distribution
+        if: matrix.node-version == '22.x'
         run: |
           test -f packages/shared/dist/index.js
           test -f packages/client/dist/index.js
           test -f packages/server/dist/index.js
+
+      - name: Vérifier l'installation hors monorepo
+        if: matrix.node-version == '22.x'
+        run: pnpm run package:verify
 
   browser:
     name: Validate browser (Chromium)

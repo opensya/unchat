@@ -9,9 +9,9 @@
 Cette matrice définit les environnements d'exécution visés par Unchat et les
 conditions nécessaires pour déclarer un runtime compatible.
 
-Elle concerne principalement `@opensya/unchat-client`. Le package
-`@opensya/unchat-server` vise d'abord les runtimes serveur JavaScript, tandis
-que `@opensya/unchat-shared` doit rester indépendant d'un environnement
+Elle concerne principalement `@unchatjs/client`. Le package
+`@unchatjs/server` vise d'abord les runtimes serveur JavaScript, tandis
+que `@unchatjs/shared` doit rester indépendant d'un environnement
 particulier.
 
 Un runtime marqué `à valider` est une cible de conception, mais n'a pas encore
@@ -65,18 +65,18 @@ Le client ne doit pas supposer la présence de `window`, `document`,
 
 ## 5. Règles par package
 
-### 5.1 `@opensya/unchat-shared`
+### 5.1 `@unchatjs/shared`
 
 Le package shared doit être compatible avec tout runtime ESM et TypeScript. Il
 ne doit utiliser aucune API spécifique à Node.js ou au navigateur.
 
-### 5.2 `@opensya/unchat-client`
+### 5.2 `@unchatjs/client`
 
 Le client est conçu pour Node.js, les navigateurs modernes et les Web Workers.
 Le stockage de l'identité, des clés et de l'état MLS, ainsi que le transport,
 sont fournis par des ports injectés.
 
-### 5.3 `@opensya/unchat-server`
+### 5.3 `@unchatjs/server`
 
 Le serveur est d'abord validé sur Node.js. Il peut utiliser les APIs serveur
 via des adaptateurs, mais ne doit pas importer le client ni le moteur MLS.
