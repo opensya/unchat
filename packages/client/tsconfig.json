@@ -5,10 +5,7 @@
     "outDir": "dist",
     "composite": true,
     "lib": ["ES2022", "DOM"],
-    "types": ["node"],
-    "paths": {
-      "@unchatjs/shared": ["../shared/src/index.ts"]
-    }
+    "types": ["node"]
   },
   "references": [{ "path": "../shared" }],
   "include": ["src/**/*.ts"]
