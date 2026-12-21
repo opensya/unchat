@@ -27,6 +27,7 @@ sans recopier leur contenu.
 - [Ports d'aléa et de protection du matériel secret](architecture/secure-material.md)
 - [Persistance transactionnelle des états cryptographiques](architecture/transactional-persistence.md)
 - [Identités cryptographiques par appareil](architecture/device-identities.md)
+- [Cycle de vie sécurisé des KeyPackages](architecture/key-packages.md)
 - [Distribution des packages](architecture/distribution.md)
 
 ## Sécurité

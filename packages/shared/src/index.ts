@@ -49,3 +49,14 @@ export type {
   CryptoSignatureAlgorithm,
   HkdfInput,
 } from "./crypto.js";
+export {
+  KEY_PACKAGE_CONTRACT_VERSION,
+  KeyPackageError,
+  clonePublicKeyPackage,
+  type GeneratedKeyPackage,
+  type KeyPackageErrorCode,
+  type KeyPackageIdSource,
+  type KeyPackageLifecycleState,
+  type MlsKeyPackageProvider,
+  type PublicKeyPackage,
+} from "./key-package.js";
