@@ -30,6 +30,19 @@ export {
   type IdentityKeyPair,
   type MlsCredential,
 } from "./identity.js";
+export {
+  DEVICE_AUTHORIZATION_CONTRACT_VERSION,
+  DeviceAuthorizationError,
+  type DeviceAuthorizationChallenge,
+  type DeviceAuthorizationCrypto,
+  type DeviceAuthorizationErrorCode,
+  type DeviceAuthorizationIdentityPort,
+  type DeviceAuthorizationRecord,
+  type DeviceAuthorizationRequest,
+  type DeviceAuthorizationState,
+  type DeviceRevocationPort,
+  type DeviceRevocationTransition,
+} from "./device-authorization.js";
 
 export {
   CRYPTO_PROVIDER_CONTRACT_VERSION,

@@ -13,7 +13,7 @@ const encoder = new TextEncoder();
 
 interface StoredIdentity<KeyHandle> {
   readonly device: DeviceIdentity<KeyHandle>;
-  readonly privateKey: KeyHandle;
+  privateKey: KeyHandle | undefined;
 }
 
 export interface CreateIdentityInput {
@@ -102,10 +102,20 @@ export class MlsIdentityStore<KeyHandle> {
   public async sign(deviceId: string, data: Uint8Array): Promise<Uint8Array> {
     const stored = this.identities.get(deviceId);
     if (!stored) throw new MlsIdentityError("NOT_FOUND", "Identité d'appareil introuvable");
+    if (stored.privateKey === undefined) {
+      throw new MlsIdentityError("UNAUTHORIZED", "L'appareil a été révoqué localement");
+    }
 
     await this.validateCredential(stored.device.credential);
 
     return this.crypto.sign(stored.privateKey, data);
+  }
+
+  /** Invalide la clé privée locale après une révocation MLS effective. */
+  public revoke(deviceId: string): void {
+    const stored = this.identities.get(deviceId);
+    if (!stored) throw new MlsIdentityError("NOT_FOUND", "Identité d'appareil introuvable");
+    stored.privateKey = undefined;
   }
 
   /** Vérifie une Credential avant toute utilisation par le moteur MLS. */
@@ -162,6 +172,9 @@ export class MlsIdentityStore<KeyHandle> {
   ): Promise<DeviceIdentity<KeyHandle>> {
     const device = await this.validateCredential(credential, expectedBusinessIdentity);
     const local = this.identities.get(device.deviceId);
+    if (local?.privateKey === undefined) {
+      throw new MlsIdentityError("UNAUTHORIZED", "L'appareil a été révoqué localement");
+    }
     if (local && local.device.publicKey !== device.publicKey) {
       throw new MlsIdentityError(
         "INVALID_CREDENTIAL",

@@ -28,6 +28,7 @@ sans recopier leur contenu.
 - [Persistance transactionnelle des états cryptographiques](architecture/transactional-persistence.md)
 - [Identités cryptographiques par appareil](architecture/device-identities.md)
 - [Cycle de vie sécurisé des KeyPackages](architecture/key-packages.md)
+- [Autorisation et révocation des appareils](architecture/device-authorization.md)
 - [Distribution des packages](architecture/distribution.md)
 
 ## Sécurité

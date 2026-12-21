@@ -6,18 +6,19 @@ la distribution.
 
 ## Décisions existantes
 
-| ADR                                             | Sujet                                                   | Statut                  |
-| ----------------------------------------------- | ------------------------------------------------------- | ----------------------- |
-| [0001](0001-mls-engine.md)                      | Choix du moteur MLS                                     | Accepté sous conditions |
-| [0002](0002-cryptographic-suite.md)             | Suite cryptographique MLS initiale                      | Accepté sous conditions |
-| [0003](0003-package-boundaries.md)              | Séparation des packages client et serveur               | Accepté                 |
-| [0004](0004-runtime-support.md)                 | Support des runtimes                                    | Accepté                 |
-| [0005](0005-package-distribution.md)            | Distribution des packages npm                           | Accepté                 |
-| [0006](0006-cryptographic-provider.md)          | Contrat et fournisseurs de primitives cryptographiques  | Accepté sous conditions |
-| [0007](0007-key-material-protection.md)         | Protection du matériel cryptographique                  | Accepté sous conditions |
-| [0008](0008-transactional-state-persistence.md) | Persistance transactionnelle des états cryptographiques | Accepté sous conditions |
-| [0009](0009-device-identities.md)               | Identités cryptographiques par appareil                 | Accepté sous conditions |
-| [0010](0010-key-package-lifecycle.md)           | Cycle de vie local des KeyPackages                      | Accepté sous conditions |
+| ADR                                                 | Sujet                                                     | Statut                  |
+| --------------------------------------------------- | --------------------------------------------------------- | ----------------------- |
+| [0001](0001-mls-engine.md)                          | Choix du moteur MLS                                       | Accepté sous conditions |
+| [0002](0002-cryptographic-suite.md)                 | Suite cryptographique MLS initiale                        | Accepté sous conditions |
+| [0003](0003-package-boundaries.md)                  | Séparation des packages client et serveur                 | Accepté                 |
+| [0004](0004-runtime-support.md)                     | Support des runtimes                                      | Accepté                 |
+| [0005](0005-package-distribution.md)                | Distribution des packages npm                             | Accepté                 |
+| [0006](0006-cryptographic-provider.md)              | Contrat et fournisseurs de primitives cryptographiques    | Accepté sous conditions |
+| [0007](0007-key-material-protection.md)             | Protection du matériel cryptographique                    | Accepté sous conditions |
+| [0008](0008-transactional-state-persistence.md)     | Persistance transactionnelle des états cryptographiques   | Accepté sous conditions |
+| [0009](0009-device-identities.md)                   | Identités cryptographiques par appareil                   | Accepté sous conditions |
+| [0010](0010-key-package-lifecycle.md)               | Cycle de vie local des KeyPackages                        | Accepté sous conditions |
+| [0011](0011-device-authorization-and-revocation.md) | Autorisation et révocation cryptographiques des appareils | Accepté sous conditions |
 
 Une décision acceptée sous conditions reste soumise à ses critères de
 validation. Elle ne doit pas être présentée comme une garantie de production
