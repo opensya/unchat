@@ -9,11 +9,11 @@
 Cette documentation définit les responsabilités et les frontières de sécurité
 entre les packages du monorepo :
 
-- `@opensya/unchat-client` : opérations E2EE et gestion de l'état MLS côté
+- `@unchatjs/client` : opérations E2EE et gestion de l'état MLS côté
   appareil ;
-- `@opensya/unchat-server` : services de relais, de distribution et de
+- `@unchatjs/server` : services de relais, de distribution et de
   publication de données publiques ou chiffrées ;
-- `@opensya/unchat-shared` : contrats et types neutres partagés entre les deux
+- `@unchatjs/shared` : contrats et types neutres partagés entre les deux
   packages.
 
 Les règles exécutables de dépendances sont détaillées dans
@@ -22,16 +22,16 @@ Les règles exécutables de dépendances sont détaillées dans
 La séparation doit rester valable si le moteur MLS passe de `ts-mls` à
 `mls-rs`, `OpenMLS` ou une autre implémentation. Le moteur est donc une
 dépendance interne du client, jamais une dépendance du serveur ou de
-`@opensya/unchat-shared`.
+`@unchatjs/shared`.
 
 ## 2. Vue d'ensemble
 
 ```mermaid
 flowchart LR
     application["Application intégratrice"]
-    client["@opensya/unchat-client<br/>Secrets MLS et données en clair"]
-    server["@opensya/unchat-server<br/>Relais et registres"]
-    shared["@opensya/unchat-shared<br/>Contrats neutres"]
+    client["@unchatjs/client<br/>Secrets MLS et données en clair"]
+    server["@unchatjs/server<br/>Relais et registres"]
+    shared["@unchatjs/shared<br/>Contrats neutres"]
     mls["Adaptateur MLS<br/>ts-mls initial"]
     storageClient[("Stockage privé<br/>identités et état MLS")]
     storageServer[("Stockage serveur<br/>données publiques et chiffrées")]
@@ -55,7 +55,7 @@ d'identité.
 
 ## 3. Responsabilités par package
 
-### 3.1 `@opensya/unchat-client`
+### 3.1 `@unchatjs/client`
 
 Le client est le seul package autorisé à manipuler les secrets cryptographiques
 et les données en clair.
@@ -80,7 +80,7 @@ Le client ne doit pas :
 - exposer directement l'état interne du moteur MLS ;
 - considérer le serveur comme une autorité de confiance cryptographique.
 
-### 3.2 `@opensya/unchat-server`
+### 3.2 `@unchatjs/server`
 
 Le serveur fournit l'infrastructure nécessaire à la livraison et à la
 distribution. Il est considéré comme potentiellement curieux ou compromis,
@@ -111,7 +111,7 @@ service, par exemple des identifiants de compte, des identifiants de groupe,
 des tailles, des dates et l'ordre de livraison. La réduction de ces
 métadonnées relève d'une décision séparée de conception du transport.
 
-### 3.3 `@opensya/unchat-shared`
+### 3.3 `@unchatjs/shared`
 
 Le package shared contient uniquement des contrats indépendants du moteur MLS
 et du framework d'exécution :
@@ -133,12 +133,12 @@ Il ne doit pas contenir :
 
 ## 4. Graphe de dépendances autorisé
 
-| Source                   | Dépendance autorisée                                                | Dépendance interdite                                                              |
-| ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `@opensya/unchat-client` | `@opensya/unchat-shared`, adaptateur MLS injecté, ports d'exécution | `@opensya/unchat-server` directement, base de données concrète, transport concret |
-| `@opensya/unchat-server` | `@opensya/unchat-shared`, ports de persistance et de livraison      | `@opensya/unchat-client`, moteur MLS, clé privée, logique de déchiffrement        |
-| `@opensya/unchat-shared` | API standard du langage uniquement                                  | client, serveur, moteur MLS, framework, fournisseur cloud                         |
-| Application intégratrice | client, serveur, adaptateurs d'infrastructure                       | accès direct aux secrets internes du client                                       |
+| Source                   | Dépendance autorisée                                          | Dépendance interdite                                                        |
+| ------------------------ | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `@unchatjs/client`       | `@unchatjs/shared`, adaptateur MLS injecté, ports d'exécution | `@unchatjs/server` directement, base de données concrète, transport concret |
+| `@unchatjs/server`       | `@unchatjs/shared`, ports de persistance et de livraison      | `@unchatjs/client`, moteur MLS, clé privée, logique de déchiffrement        |
+| `@unchatjs/shared`       | API standard du langage uniquement                            | client, serveur, moteur MLS, framework, fournisseur cloud                   |
+| Application intégratrice | client, serveur, adaptateurs d'infrastructure                 | accès direct aux secrets internes du client                                 |
 
 La dépendance entre client et serveur est une dépendance de protocole, pas une
 dépendance de package. L'application ou une couche d'intégration transporte

@@ -11,14 +11,14 @@ L'infrastructure sépare les opérations exécutées sur les appareils des opér
 flowchart TB
     subgraph appareil["Appareil autorisé"]
         app["Application intégratrice"]
-        client["@opensya/unchat-client"]
+        client["@unchatjs/client"]
         secrets[("Clés privées<br/>État MLS<br/>Données en clair")]
         app --> client
         client --> secrets
     end
 
     subgraph serveur["Infrastructure serveur"]
-        server["@opensya/unchat-server"]
+        server["@unchatjs/server"]
         public[("Registres publics<br/>KeyPackages<br/>Messages chiffrés")]
         server --> public
     end

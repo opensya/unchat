@@ -8,7 +8,7 @@
 
 Ce document décrit les actifs à protéger, les acteurs, les frontières de confiance et les capacités des attaquants pour l'infrastructure de chiffrement de bout en bout Opensya.
 
-Le périmètre couvre les deux bibliothèques prévues : `@opensya/unchat-client` et `@opensya/unchat-server`, ainsi que leurs adaptateurs de persistance, de cryptographie et de transport. Il ne couvre pas l'application métier qui les intègre, son authentification utilisateur, son interface, son serveur HTTP ou son système de stockage.
+Le périmètre couvre les deux bibliothèques prévues : `@unchatjs/client` et `@unchatjs/server`, ainsi que leurs adaptateurs de persistance, de cryptographie et de transport. Il ne couvre pas l'application métier qui les intègre, son authentification utilisateur, son interface, son serveur HTTP ou son système de stockage.
 
 Le serveur est considéré comme potentiellement compromis ou malveillant. Il peut coordonner et distribuer des données publiques et chiffrées, mais ne doit pas disposer des secrets nécessaires au déchiffrement.
 

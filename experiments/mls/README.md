@@ -1,6 +1,6 @@
 # Expérimentations MLS
 
-Ce dossier contient les preuves de concept liées au choix du moteur MLS pour `@opensya/unchat-client`.
+Ce dossier contient les preuves de concept liées au choix du moteur MLS pour `@unchatjs/client`.
 
 ## Contrat d'adaptateur
 
@@ -20,7 +20,7 @@ La classe abstraite `MlsEngineAdapter` impose une frontière indépendante du mo
 - la sérialisation et la restauration d'un état ;
 - la fermeture explicite du moteur.
 
-Cette classe est un contrat de prototype. Elle ne constitue pas encore l'API publique définitive de `@opensya/unchat-client` et ne doit pas être utilisée comme implémentation cryptographique.
+Cette classe est un contrat de prototype. Elle ne constitue pas encore l'API publique définitive de `@unchatjs/client` et ne doit pas être utilisée comme implémentation cryptographique.
 
 ## Objectif
 
@@ -93,4 +93,4 @@ Artefacts : ...
 
 ## Limite du dossier
 
-Les expérimentations ne sont pas l'API publique de `@opensya/unchat-client`. Elles servent à valider le moteur et à identifier les adaptateurs nécessaires : `AuthenticationService`, `KeyStore`, `StateStore` et contrats de livraison.
+Les expérimentations ne sont pas l'API publique de `@unchatjs/client`. Elles servent à valider le moteur et à identifier les adaptateurs nécessaires : `AuthenticationService`, `KeyStore`, `StateStore` et contrats de livraison.

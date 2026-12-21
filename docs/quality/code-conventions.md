@@ -71,8 +71,8 @@ accepter directement un objet `Error` brut ou une donnée secrète.
 
 ## 5. Règles d'architecture
 
-- `@opensya/unchat-shared` ne dépend d'aucun package interne.
-- `@opensya/unchat-client` et `@opensya/unchat-server` peuvent dépendre de
+- `@unchatjs/shared` ne dépend d'aucun package interne.
+- `@unchatjs/client` et `@unchatjs/server` peuvent dépendre de
   `shared`, mais pas l'un de l'autre.
 - Le moteur MLS est importé uniquement par l'adaptateur du client.
 - Les ports d'infrastructure sont injectés ; les packages ne choisissent pas

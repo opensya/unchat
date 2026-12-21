@@ -21,7 +21,7 @@ cryptographiques doivent être validés dans chaque runtime cible.
 1. Node.js est la première cible de validation pour le client et le serveur.
 2. Les navigateurs modernes et les Web Workers sont des cibles directes du
    client.
-3. `@opensya/unchat-shared` reste indépendant des APIs Node.js et navigateur.
+3. `@unchatjs/shared` reste indépendant des APIs Node.js et navigateur.
 4. Les APIs variables selon le runtime sont fournies par injection de ports ou
    par des adaptateurs dédiés.
 5. Le statut supporté est attribué uniquement après validation des scénarios
