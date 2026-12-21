@@ -14,7 +14,8 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:vulnerable": "vitest run --config vitest.vulnerable.config.ts"
   },
   "dependencies": {
     "@noble/curves": "^2.5.0",

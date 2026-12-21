@@ -83,6 +83,15 @@ export interface MlsEngineAdapterReceivePolicy {
   readonly allowRemove?: boolean;
 }
 
+/**
+ * Pourquoi un message n'a pas été appliqué :
+ * - `stale` : commit d'une epoch passée (rejeu tardif) ;
+ * - `future` : commit d'une epoch à venir (il manque des commits intermédiaires) ;
+ * - `policy` : refusé par la politique de la room ;
+ * - `sender-removed` : message d'un membre retiré depuis (il a gardé les clés d'une ancienne epoch).
+ */
+export type MlsEngineAdapterRejection = "stale" | "future" | "policy" | "sender-removed";
+
 export interface MlsEngineAdapterReceive {
   readonly kind: "application" | "commit" | "proposal";
   readonly content: { text?: string }; // Uint8Array;
@@ -90,6 +99,8 @@ export interface MlsEngineAdapterReceive {
   readonly senderIndex?: number;
   /** Vrai si la politique de la room a refusé le message (l'epoch ne change pas). */
   readonly rejected: boolean;
+  /** Renseigné quand `rejected` est vrai. */
+  readonly reason?: MlsEngineAdapterRejection;
   /** Vrai si ce message est le commit qui RETIRE ce membre du groupe. */
   readonly removed: boolean;
   readonly next: MlsEngineAdapterSnapshot;
@@ -375,7 +386,10 @@ export abstract class MlsEngineAdapter {
    * le commit qui retire ce membre.
    */
   public catchUp(commits: readonly Uint8Array[]): Promise<MlsEngineAdapterReceived[]> {
-    return this.runner.run("catchUp", () => this.engineCatchUp(commits));
+    return this.runner.run("catchUp", async () => {
+      this.assertActive(this.requireMeta());
+      return this.engineCatchUp(commits);
+    });
   }
 
   /** Renouvelle les clés de l'émetteur (commit vide). */

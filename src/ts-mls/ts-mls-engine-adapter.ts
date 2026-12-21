@@ -79,10 +79,12 @@ function parseContent(bytes: Uint8Array): { text?: string } {
 }
 
 /** La feuille d'un membre (indice de feuille, pas de nœud), ou `undefined` si elle est vide. */
-function leafAt(client: ClientState, leafIndex: number): LeafNode | undefined {
-  const node = client.ratchetTree[leafIndex * 2];
+function leafIn(tree: ClientState["ratchetTree"], leafIndex: number): LeafNode | undefined {
+  const node = tree[leafIndex * 2];
   return node?.nodeType === nodeTypes.leaf ? node.leaf : undefined;
 }
+
+const leafAt = (client: ClientState, leafIndex: number) => leafIn(client.ratchetTree, leafIndex);
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, i) => byte === b[i]);
@@ -127,6 +129,25 @@ export function assertRemovalApplied(
   ) {
     throw fail("pas d'UpdatePath : les clés de l'émetteur n'ont pas été renouvelées");
   }
+}
+
+/**
+ * Un message d'une ancienne epoch (livraison tardive) n'est accepté que si son émetteur est
+ * toujours le même membre : même feuille, même clé de signature. Sinon il a été retiré, et il
+ * peut avoir écrit APRÈS son retrait avec les clés qu'il a gardées de l'epoch du message. Sans
+ * ce contrôle, `senderIndex` serait même attribué au membre qui a repris son indice.
+ */
+function senderStillMember(
+  client: ClientState,
+  messageEpoch: bigint,
+  senderIndex: number,
+): boolean {
+  if (messageEpoch >= client.groupContext.epoch) return true;
+
+  const past = client.historicalReceiverData.get(messageEpoch)?.ratchetTree;
+  const then = past && leafIn(past, senderIndex);
+  const now = leafAt(client, senderIndex);
+  return !!then && !!now && sameBytes(then.signaturePublicKey, now.signaturePublicKey);
 }
 
 /** Ce que la politique a observé dans un commit reçu. */
@@ -376,6 +397,8 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
           kind: "commit" as const,
           authenticatedData: envelope.authenticatedData.slice(),
           rejected: true,
+          reason:
+            envelope.epoch < client.groupContext.epoch ? ("stale" as const) : ("future" as const),
           removed: false,
           next: this.stepOf(client),
           content: {},
@@ -393,6 +416,19 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
       result.consumed.forEach(zeroOutUint8Array);
 
       if (result.kind === "applicationMessage") {
+        if (!senderStillMember(client, envelope.epoch, Number(result.senderLeafIndex))) {
+          // La clé du message est consommée (`next`) ; aucun contenu ni émetteur n'est exposé.
+          return {
+            kind: "application" as const,
+            authenticatedData: result.aad.slice(),
+            rejected: true,
+            reason: "sender-removed" as const,
+            removed: false,
+            next,
+            content: {},
+          };
+        }
+
         return {
           kind: "application" as const,
           content: parseContent(result.message),
@@ -423,6 +459,7 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
         authenticatedData: result.aad.slice(),
         senderIndex: result.senderLeafIndex,
         rejected: result.actionTaken === "reject",
+        ...(result.actionTaken === "reject" ? { reason: "policy" as const } : {}),
         removed,
         next,
         content: {},
