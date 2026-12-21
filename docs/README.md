@@ -25,6 +25,7 @@ sans recopier leur contenu.
 - [Flux protocolaires](architecture/protocol-flows.md)
 - [Cycle de vie des clés et états MLS](architecture/key-lifecycle.md)
 - [Ports d'aléa et de protection du matériel secret](architecture/secure-material.md)
+- [Persistance transactionnelle des états cryptographiques](architecture/transactional-persistence.md)
 - [Distribution des packages](architecture/distribution.md)
 
 ## Sécurité
