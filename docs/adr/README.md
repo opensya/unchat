@@ -6,13 +6,14 @@ la distribution.
 
 ## Décisions existantes
 
-| ADR                                  | Sujet                                     | Statut                  |
-| ------------------------------------ | ----------------------------------------- | ----------------------- |
-| [0001](0001-mls-engine.md)           | Choix du moteur MLS                       | Accepté sous conditions |
-| [0002](0002-cryptographic-suite.md)  | Suite cryptographique MLS initiale        | Accepté sous conditions |
-| [0003](0003-package-boundaries.md)   | Séparation des packages client et serveur | Accepté                 |
-| [0004](0004-runtime-support.md)      | Support des runtimes                      | Accepté                 |
-| [0005](0005-package-distribution.md) | Distribution des packages npm             | Accepté                 |
+| ADR                                     | Sujet                                     | Statut                  |
+| --------------------------------------- | ----------------------------------------- | ----------------------- |
+| [0001](0001-mls-engine.md)              | Choix du moteur MLS                       | Accepté sous conditions |
+| [0002](0002-cryptographic-suite.md)     | Suite cryptographique MLS initiale        | Accepté sous conditions |
+| [0003](0003-package-boundaries.md)      | Séparation des packages client et serveur | Accepté                 |
+| [0004](0004-runtime-support.md)         | Support des runtimes                      | Accepté                 |
+| [0005](0005-package-distribution.md)    | Distribution des packages npm             | Accepté                 |
+| [0007](0007-key-material-protection.md) | Protection du matériel cryptographique    | Accepté sous conditions |
 
 Une décision acceptée sous conditions reste soumise à ses critères de
 validation. Elle ne doit pas être présentée comme une garantie de production
