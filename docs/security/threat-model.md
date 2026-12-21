@@ -152,4 +152,5 @@ Sont hors périmètre : la sécurité physique des appareils, la sécurité du s
 - Quel mécanisme d'autorisation d'un nouvel appareil sera standardisé ?
 - Quelles limites de stockage et de rattrapage seront imposées ?
 - Quelle politique de vérification manuelle ou automatique des identités sera exposée ?
-- Quel moteur MLS et quel fournisseur cryptographique seront retenus après la preuve de concept SPEC-002 ?
+- Quelles validations complémentaires du moteur `ts-mls` et du fournisseur
+  cryptographique sont nécessaires avant une utilisation en production ?
