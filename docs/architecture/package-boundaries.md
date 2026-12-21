@@ -133,12 +133,12 @@ Il ne doit pas contenir :
 
 ## 4. Graphe de dépendances autorisé
 
-| Source | Dépendance autorisée | Dépendance interdite |
-| --- | --- | --- |
+| Source                   | Dépendance autorisée                                                | Dépendance interdite                                                              |
+| ------------------------ | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `@opensya/unchat-client` | `@opensya/unchat-shared`, adaptateur MLS injecté, ports d'exécution | `@opensya/unchat-server` directement, base de données concrète, transport concret |
-| `@opensya/unchat-server` | `@opensya/unchat-shared`, ports de persistance et de livraison | `@opensya/unchat-client`, moteur MLS, clé privée, logique de déchiffrement |
-| `@opensya/unchat-shared` | API standard du langage uniquement | client, serveur, moteur MLS, framework, fournisseur cloud |
-| Application intégratrice | client, serveur, adaptateurs d'infrastructure | accès direct aux secrets internes du client |
+| `@opensya/unchat-server` | `@opensya/unchat-shared`, ports de persistance et de livraison      | `@opensya/unchat-client`, moteur MLS, clé privée, logique de déchiffrement        |
+| `@opensya/unchat-shared` | API standard du langage uniquement                                  | client, serveur, moteur MLS, framework, fournisseur cloud                         |
+| Application intégratrice | client, serveur, adaptateurs d'infrastructure                       | accès direct aux secrets internes du client                                       |
 
 La dépendance entre client et serveur est une dépendance de protocole, pas une
 dépendance de package. L'application ou une couche d'intégration transporte
@@ -149,16 +149,16 @@ les enveloppes entre eux.
 Les ports suivants sont définis par les packages et implémentés par
 l'application ou son infrastructure :
 
-| Port | Package consommateur | Fonction |
-| --- | --- | --- |
-| `MlsEngineAdapter` | Client | Abstraire le moteur MLS concret |
-| `IdentityStore` | Client | Persister les identités et credentials locaux |
-| `KeyStore` | Client | Protéger les clés privées et KeyPackages locaux |
-| `StateStore` | Client | Sauvegarder et restaurer les états de groupes |
-| `DeliveryService` | Client / serveur | Transporter les objets publics ou chiffrés |
-| `KeyPackageRegistry` | Serveur | Publier, réserver et consommer les KeyPackages |
-| `MessageQueue` | Serveur | Stocker et distribuer les messages chiffrés |
-| `TransparencyService` | Client / serveur | Vérifier les associations et preuves publiées |
+| Port                  | Package consommateur | Fonction                                        |
+| --------------------- | -------------------- | ----------------------------------------------- |
+| `MlsEngineAdapter`    | Client               | Abstraire le moteur MLS concret                 |
+| `IdentityStore`       | Client               | Persister les identités et credentials locaux   |
+| `KeyStore`            | Client               | Protéger les clés privées et KeyPackages locaux |
+| `StateStore`          | Client               | Sauvegarder et restaurer les états de groupes   |
+| `DeliveryService`     | Client / serveur     | Transporter les objets publics ou chiffrés      |
+| `KeyPackageRegistry`  | Serveur              | Publier, réserver et consommer les KeyPackages  |
+| `MessageQueue`        | Serveur              | Stocker et distribuer les messages chiffrés     |
+| `TransparencyService` | Client / serveur     | Vérifier les associations et preuves publiées   |
 
 Les interfaces de ports ne doivent pas imposer un mécanisme de stockage ou de
 transport. Une implémentation mémoire peut être utilisée dans les tests, mais

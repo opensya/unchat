@@ -129,26 +129,26 @@ Une dépendance compromise peut exécuter du code dans le même environnement qu
 
 ## 10. Flux de données sensibles
 
-| Flux | Sens | Contenu autorisé | Contenu interdit |
-|---|---|---|---|
-| Message applicatif | client → serveur | message chiffré | message en clair |
-| Commit / Welcome | client ↔ serveur | structure MLS conforme | clé privée, secret d'epoch |
-| KeyPackage | client → serveur | partie publique | clé privée correspondante |
-| Fichier | client → stockage | ciphertext et descripteur protégé | clé de fichier en clair |
-| Archive | client → stockage | archive chiffrée | données d'historique en clair |
-| Récupération | client ↔ stockage | enveloppe chiffrée | clé de récupération en clair |
-| Preuve d'identité | service → client | preuve et métadonnées publiques | secret de déchiffrement |
+| Flux               | Sens              | Contenu autorisé                  | Contenu interdit              |
+| ------------------ | ----------------- | --------------------------------- | ----------------------------- |
+| Message applicatif | client → serveur  | message chiffré                   | message en clair              |
+| Commit / Welcome   | client ↔ serveur  | structure MLS conforme            | clé privée, secret d'epoch    |
+| KeyPackage         | client → serveur  | partie publique                   | clé privée correspondante     |
+| Fichier            | client → stockage | ciphertext et descripteur protégé | clé de fichier en clair       |
+| Archive            | client → stockage | archive chiffrée                  | données d'historique en clair |
+| Récupération       | client ↔ stockage | enveloppe chiffrée                | clé de récupération en clair  |
+| Preuve d'identité  | service → client  | preuve et métadonnées publiques   | secret de déchiffrement       |
 
 ## 11. Responsabilités par zone
 
-| Zone | Responsabilité principale | Ne doit pas être supposée |
-|---|---|---|
-| Client | Générer, utiliser et protéger les secrets | invulnérable à un appareil compromis |
-| Serveur | Stocker, distribuer et coordonner | autorité de déchiffrement |
-| Application | Authentifier, autoriser, transporter | transparente ou sûre par défaut |
-| KeyStore / StateStore | Persister selon contrat | coffre-fort sécurisé sans preuve |
-| Service d'identité | Associer et publier des identités | honnêteté sans vérification |
-| Dépendances | Fournir des primitives conformes | auditées automatiquement |
+| Zone                  | Responsabilité principale                 | Ne doit pas être supposée            |
+| --------------------- | ----------------------------------------- | ------------------------------------ |
+| Client                | Générer, utiliser et protéger les secrets | invulnérable à un appareil compromis |
+| Serveur               | Stocker, distribuer et coordonner         | autorité de déchiffrement            |
+| Application           | Authentifier, autoriser, transporter      | transparente ou sûre par défaut      |
+| KeyStore / StateStore | Persister selon contrat                   | coffre-fort sécurisé sans preuve     |
+| Service d'identité    | Associer et publier des identités         | honnêteté sans vérification          |
+| Dépendances           | Fournir des primitives conformes          | auditées automatiquement             |
 
 ## 12. Principes de franchissement
 

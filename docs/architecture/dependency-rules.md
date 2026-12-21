@@ -125,12 +125,12 @@ client et le serveur.
 
 ## 4. Matrice des dépendances
 
-| Package | Peut importer | Ne doit pas importer |
-| --- | --- | --- |
-| `@opensya/unchat-shared` | API standard du langage | client, serveur, moteur MLS, framework, base de données |
-| `@opensya/unchat-client` | shared, adaptateur MLS interne, ports | serveur, implémentation de transport, base de données concrète |
-| `@opensya/unchat-server` | shared, ports de livraison et de persistance | client, moteur MLS, clés privées, logique de déchiffrement |
-| Application intégratrice | client, serveur, adaptateurs | modules internes non exportés |
+| Package                  | Peut importer                                | Ne doit pas importer                                           |
+| ------------------------ | -------------------------------------------- | -------------------------------------------------------------- |
+| `@opensya/unchat-shared` | API standard du langage                      | client, serveur, moteur MLS, framework, base de données        |
+| `@opensya/unchat-client` | shared, adaptateur MLS interne, ports        | serveur, implémentation de transport, base de données concrète |
+| `@opensya/unchat-server` | shared, ports de livraison et de persistance | client, moteur MLS, clés privées, logique de déchiffrement     |
+| Application intégratrice | client, serveur, adaptateurs                 | modules internes non exportés                                  |
 
 ## 5. Contrôles automatisés
 
