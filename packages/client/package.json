@@ -25,7 +25,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@unchatjs/shared": "workspace:*"
+    "@unchatjs/shared": "workspace:*",
+    "ts-mls": "^2.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
