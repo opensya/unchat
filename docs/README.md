@@ -19,6 +19,7 @@ sans recopier leur contenu.
 
 - [Vue d'ensemble](architecture/overview.md)
 - [Architecture cryptographique](architecture/cryptographic-architecture.md)
+- [Politique des primitives cryptographiques](security/cryptographic-primitives.md)
 - [Frontières entre les packages](architecture/package-boundaries.md)
 - [Règles de dépendances](architecture/dependency-rules.md)
 - [Flux protocolaires](architecture/protocol-flows.md)
