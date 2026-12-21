@@ -59,6 +59,11 @@ export class SecretBuffer {
     return this.bytes === undefined;
   }
 
+  /** Retourne une copie temporaire pour une vérification sans consommer le secret. */
+  public copy(): Uint8Array {
+    return this.requireBytes().slice();
+  }
+
   /** Utilise le secret puis le consomme, même si l'opération échoue. */
   public consume<T>(operation: (secret: Uint8Array) => T): T {
     const bytes = this.requireBytes();
