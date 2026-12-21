@@ -20,6 +20,16 @@ export {
   type SnapshotKey,
   type TransactionalSnapshotStore,
 } from "./persistence.js";
+export {
+  MlsIdentityError,
+  type BusinessIdentity,
+  type DeviceIdentity,
+  type IdentityCredentialKind,
+  type IdentityCryptoProvider,
+  type IdentityErrorCode,
+  type IdentityKeyPair,
+  type MlsCredential,
+} from "./identity.js";
 
 export {
   CRYPTO_PROVIDER_CONTRACT_VERSION,

@@ -16,6 +16,7 @@ la distribution.
 | [0006](0006-cryptographic-provider.md)          | Contrat et fournisseurs de primitives cryptographiques  | Accepté sous conditions |
 | [0007](0007-key-material-protection.md)         | Protection du matériel cryptographique                  | Accepté sous conditions |
 | [0008](0008-transactional-state-persistence.md) | Persistance transactionnelle des états cryptographiques | Accepté sous conditions |
+| [0009](0009-device-identities.md)               | Identités cryptographiques par appareil                 | Accepté sous conditions |
 
 Une décision acceptée sous conditions reste soumise à ses critères de
 validation. Elle ne doit pas être présentée comme une garantie de production
