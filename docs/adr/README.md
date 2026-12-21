@@ -1,0 +1,32 @@
+# Architecture Decision Records
+
+Les ADR (Architecture Decision Records) conservent les décisions qui ont un
+impact durable sur l'architecture, la sécurité, le protocole, les packages ou
+la distribution.
+
+## Décisions existantes
+
+| ADR                                  | Sujet                                     | Statut                  |
+| ------------------------------------ | ----------------------------------------- | ----------------------- |
+| [0001](0001-mls-engine.md)           | Choix du moteur MLS                       | Accepté sous conditions |
+| [0002](0002-cryptographic-suite.md)  | Suite cryptographique MLS initiale        | Accepté sous conditions |
+| [0003](0003-package-boundaries.md)   | Séparation des packages client et serveur | Accepté                 |
+| [0004](0004-runtime-support.md)      | Support des runtimes                      | Accepté                 |
+| [0005](0005-package-distribution.md) | Distribution des packages npm             | Accepté                 |
+
+Une décision acceptée sous conditions reste soumise à ses critères de
+validation. Elle ne doit pas être présentée comme une garantie de production
+avant que ces critères soient vérifiés.
+
+## Créer ou modifier une ADR
+
+Créer un nouveau fichier numéroté dans ce répertoire à partir du
+[modèle ADR](template.md). Une ADR doit être proposée dans une pull request et
+référencer l'issue concernée.
+
+Une ADR acceptée n'est pas réécrite pour effacer l'historique. Lorsqu'une
+décision évolue, créer une nouvelle ADR qui référence la précédente et mettre à
+jour le statut de l'ancienne avec un lien vers la remplaçante.
+
+Les changements cryptographiques, de protocole, de persistance d'état ou de
+garanties de sécurité nécessitent une revue humaine qualifiée avant production.

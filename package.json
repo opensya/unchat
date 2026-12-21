@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Infrastructure de chiffrement de bout en bout pour JavaScript",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "build": "pnpm --recursive --if-present run build",
@@ -23,15 +24,21 @@
     "test:multi-runtime": "node scripts/run-test-category.mjs multi-runtime",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:coverage": "vitest run --config vitest.config.ts --coverage",
-    "typecheck": "pnpm --recursive --if-present run typecheck"
+    "typecheck": "pnpm --recursive --if-present run typecheck",
+    "package": "node scripts/package.mjs",
+    "package:verify": "node scripts/verify-packages.mjs",
+    "changeset": "changeset",
+    "version:packages": "changeset version"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.0.3",
     "@vitest/browser": "^5.1.2",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "playwright": "^1.57.0",
+    "tsdown": "^0.23.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },

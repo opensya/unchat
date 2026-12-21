@@ -1,9 +1,11 @@
 {
-  "name": "@opensya/unchat-client",
+  "name": "@unchatjs/client",
   "version": "0.1.0",
   "description": "Client E2EE JavaScript basé sur une architecture MLS interchangeable",
+  "license": "Apache-2.0",
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "types": "./dist/index.d.ts",
@@ -13,18 +15,24 @@
       "import": "./dist/index.js"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsdown --config tsdown.config.ts",
     "clean": "tsc -p tsconfig.json --build --clean",
     "typecheck": "tsc -p tsconfig.json --noEmit --tsBuildInfoFile /tmp/opensya-unchat-client.tsbuildinfo",
     "test": "vitest run"
   },
   "dependencies": {
-    "@opensya/unchat-shared": "workspace:*"
+    "@unchatjs/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

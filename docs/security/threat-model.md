@@ -8,7 +8,7 @@
 
 Ce document décrit les actifs à protéger, les acteurs, les frontières de confiance et les capacités des attaquants pour l'infrastructure de chiffrement de bout en bout Opensya.
 
-Le périmètre couvre les deux bibliothèques prévues : `@opensya/unchat-client` et `@opensya/unchat-server`, ainsi que leurs adaptateurs de persistance, de cryptographie et de transport. Il ne couvre pas l'application métier qui les intègre, son authentification utilisateur, son interface, son serveur HTTP ou son système de stockage.
+Le périmètre couvre les deux bibliothèques prévues : `@unchatjs/client` et `@unchatjs/server`, ainsi que leurs adaptateurs de persistance, de cryptographie et de transport. Il ne couvre pas l'application métier qui les intègre, son authentification utilisateur, son interface, son serveur HTTP ou son système de stockage.
 
 Le serveur est considéré comme potentiellement compromis ou malveillant. Il peut coordonner et distribuer des données publiques et chiffrées, mais ne doit pas disposer des secrets nécessaires au déchiffrement.
 
@@ -152,4 +152,5 @@ Sont hors périmètre : la sécurité physique des appareils, la sécurité du s
 - Quel mécanisme d'autorisation d'un nouvel appareil sera standardisé ?
 - Quelles limites de stockage et de rattrapage seront imposées ?
 - Quelle politique de vérification manuelle ou automatique des identités sera exposée ?
-- Quel moteur MLS et quel fournisseur cryptographique seront retenus après la preuve de concept SPEC-002 ?
+- Quelles validations complémentaires du moteur `ts-mls` et du fournisseur
+  cryptographique sont nécessaires avant une utilisation en production ?

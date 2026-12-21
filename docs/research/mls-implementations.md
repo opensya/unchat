@@ -131,7 +131,7 @@ Elle propose également des suites ML-KEM, X-Wing et ML-DSA. Ces suites possède
 - nécessité de construire des bindings natifs ou WASM ;
 - distribution plus complexe dans un package npm multi-runtime.
 
-**Évaluation :** à conserver comme implémentation de comparaison, pas comme moteur principal de `@opensya/unchat-client`.
+**Évaluation :** à conserver comme implémentation de comparaison, pas comme moteur principal de `@unchatjs/client`.
 
 ### 3.5. mls-kmp
 
@@ -201,7 +201,7 @@ Les validations suivantes restent obligatoires avec `MLS_128_DHKEMX25519_AES128G
 
 ## 6. Décision
 
-`ts-mls` est retenu comme moteur MLS initial de `@opensya/unchat-client`, sous réserve des critères de validation de l'ADR-0001.
+`ts-mls` est retenu comme moteur MLS initial de `@unchatjs/client`, sous réserve des critères de validation de l'ADR-0001.
 
 OpenMLS et mls-rs restent des références d'interopérabilité et des alternatives techniques. MLS++ peut être utilisé comme troisième participant aux tests binaires si l'environnement de test le permet.
 

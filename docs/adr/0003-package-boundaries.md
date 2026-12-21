@@ -15,19 +15,19 @@ messages.
 
 Le monorepo contient trois packages :
 
-- `@opensya/unchat-client` ;
-- `@opensya/unchat-server` ;
-- `@opensya/unchat-shared`, réservé aux contrats neutres internes.
+- `@unchatjs/client` ;
+- `@unchatjs/server` ;
+- `@unchatjs/shared`, publié pour les contrats neutres partagés.
 
 ## Décision
 
 Nous séparons explicitement les responsabilités :
 
-1. `@opensya/unchat-client` possède l'identité cryptographique locale, l'état
+1. `@unchatjs/client` possède l'identité cryptographique locale, l'état
    MLS, le chiffrement et le déchiffrement.
-2. `@opensya/unchat-server` fournit le relais, les registres publics, la
+2. `@unchatjs/server` fournit le relais, les registres publics, la
    livraison et la persistance de données publiques ou chiffrées.
-3. `@opensya/unchat-shared` ne contient que des types et contrats indépendants
+3. `@unchatjs/shared` ne contient que des types et contrats indépendants
    de la cryptographie et de l'infrastructure.
 4. Le client et le serveur communiquent par des enveloppes de protocole au
    travers d'un transport injecté ; ils ne dépendent pas directement l'un de
@@ -67,7 +67,7 @@ transformerait le serveur en autorité de déchiffrement.
 ### Des types dupliqués dans client et serveur
 
 Écarté : la duplication favorise les divergences de format. Les contrats
-neutres sont centralisés dans `@opensya/unchat-shared`.
+neutres sont centralisés dans `@unchatjs/shared`.
 
 ## Vérification
 
