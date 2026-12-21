@@ -10,6 +10,16 @@ export {
   type SecretMaterialPort,
   type SecureRandomPort,
 } from "./secure-material.js";
+export {
+  assertValidSnapshot,
+  cloneSnapshot,
+  persistBeforeExpose,
+  SnapshotPersistenceError,
+  type CryptographicSnapshot,
+  type SnapshotErrorCode,
+  type SnapshotKey,
+  type TransactionalSnapshotStore,
+} from "./persistence.js";
 
 export {
   CRYPTO_PROVIDER_CONTRACT_VERSION,
