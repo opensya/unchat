@@ -2,6 +2,7 @@
   "name": "@unchatjs/client",
   "version": "0.1.0",
   "description": "Client E2EE JavaScript basé sur une architecture MLS interchangeable",
+  "license": "Apache-2.0",
   "files": [
     "dist",
     "CHANGELOG.md"

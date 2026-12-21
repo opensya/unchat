@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Infrastructure de chiffrement de bout en bout pour JavaScript",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "build": "pnpm --recursive --if-present run build",
