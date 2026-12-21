@@ -25,6 +25,7 @@ export type RoomErrorCode =
   | "INVALID_INPUT"
   | "POLICY_VIOLATION"
   | "SNAPSHOT_MISMATCH"
+  | "REMOVED"
   | "DISPOSED"
   | "ENGINE_FAILURE";
 
@@ -51,10 +52,21 @@ export interface MlsEngineAdapterSnapshot {
   readonly epoch: bigint;
   readonly kind: RoomKind;
   readonly memberCount: number;
+  /**
+   * Vrai si ce membre a été retiré du groupe. `state` est alors vide (secrets effacés) et
+   * `epoch` est la dernière epoch dont il a fait partie.
+   */
+  readonly removed?: boolean;
   readonly state: Uint8Array;
 }
 
 export type MlsEngineAdapterSnapshotLight = Omit<MlsEngineAdapterSnapshot, "state">;
+
+/** Un membre du groupe. `index` identifie la feuille ; il est réutilisé quand un membre est retiré. */
+export interface MlsEngineAdapterMember {
+  readonly index: number;
+  readonly identity: Uint8Array;
+}
 
 /** Ce qu'il faut distribuer après une modification du groupe. */
 export interface MlsEngineAdapterCommit {
@@ -67,6 +79,8 @@ export interface MlsEngineAdapterCommit {
 export interface MlsEngineAdapterReceivePolicy {
   /** Si défini, le moteur doit refuser tout message qui ferait dépasser ce nombre de membres. */
   readonly maxMembers?: number;
+  /** Si `false`, le moteur doit refuser tout commit ou proposal qui retire un membre. */
+  readonly allowRemove?: boolean;
 }
 
 export interface MlsEngineAdapterReceive {
@@ -76,6 +90,8 @@ export interface MlsEngineAdapterReceive {
   readonly senderIndex?: number;
   /** Vrai si la politique de la room a refusé le message (l'epoch ne change pas). */
   readonly rejected: boolean;
+  /** Vrai si ce message est le commit qui RETIRE ce membre du groupe. */
+  readonly removed: boolean;
   readonly next: MlsEngineAdapterSnapshot;
 }
 
@@ -163,6 +179,11 @@ export abstract class MlsEngineAdapter {
 
   public get memberCount(): number {
     return this.requireMeta().memberCount;
+  }
+
+  /** Vrai si ce membre a été retiré : plus aucune opération n'est possible sur cette room. */
+  public get isRemoved(): boolean {
+    return this.state?.removed === true;
   }
 
   public get hasPendingCommit(): boolean {
@@ -278,13 +299,32 @@ export abstract class MlsEngineAdapter {
     });
   }
 
+  /**
+   * Retire un membre (voir `members()` pour connaître les indices). Le commit renouvelle aussi
+   * les clés de l'émetteur (UpdatePath), sans quoi le membre retiré garderait accès au groupe.
+   */
   public removeMember(memberIndex: number): Promise<MlsEngineAdapterCommit> {
-    return this.inGroup("removeMember", async (state) => {
+    return this.inGroup("removeMember", async (state, meta) => {
       if (!Number.isInteger(memberIndex) || memberIndex < 0) {
         throw new RoomError("INVALID_INPUT", "memberIndex doit être un entier positif ou nul");
       }
 
+      if (meta.kind === "direct") {
+        throw new RoomError(
+          "POLICY_VIOLATION",
+          "On ne retire pas un membre d'une conversation directe",
+        );
+      }
+
       return this.hold(await this.engineRemoveMember(state, memberIndex));
+    });
+  }
+
+  /** Liste les membres actuels. Utilisable pendant qu'un commit est en attente. */
+  public members(): Promise<readonly MlsEngineAdapterMember[]> {
+    return this.runner.run("members", async () => {
+      this.assertActive(this.requireMeta());
+      return this.engineMembers(await this.readState());
     });
   }
 
@@ -308,9 +348,18 @@ export abstract class MlsEngineAdapter {
 
   /** Traite un message reçu (application, commit ou proposal). */
   public receive(message: Uint8Array): Promise<MlsEngineAdapterReceived> {
-    return this.inGroup("receive", async (state, meta) => {
+    return this.runner.run("receive", () => this.receiveNow(message));
+  }
+
+  /**
+   * Traite un message dans l'opération en cours de la file d'exécution. À n'appeler que depuis
+   * une opération déjà lancée (ex. `catchUp`) : `receive()` se mettrait en file derrière elle.
+   */
+  protected receiveNow(message: Uint8Array): Promise<MlsEngineAdapterReceived> {
+    return this.inGroupNow(async (state, meta) => {
       const policy: MlsEngineAdapterReceivePolicy = {
         maxMembers: meta.kind === "direct" ? DIRECT_ROOM_MAX_MEMBERS : undefined,
+        allowRemove: meta.kind !== "direct",
       };
       const { next, ...received } = await this.engineReceive(state, message.slice(), policy);
 
@@ -320,9 +369,13 @@ export abstract class MlsEngineAdapter {
     });
   }
 
-  /** Rattrape plusieurs commits MLS, éventuellement reçus dans le désordre. */
+  /**
+   * Rattrape plusieurs commits MLS, éventuellement reçus dans le désordre. Une seule opération
+   * de la file : aucun `send()` ni autre appel ne s'intercale entre deux epochs. S'arrête après
+   * le commit qui retire ce membre.
+   */
   public catchUp(commits: readonly Uint8Array[]): Promise<MlsEngineAdapterReceived[]> {
-    return this.engineCatchUp(commits);
+    return this.runner.run("catchUp", () => this.engineCatchUp(commits));
   }
 
   /** Renouvelle les clés de l'émetteur (commit vide). */
@@ -347,6 +400,10 @@ export abstract class MlsEngineAdapter {
   private requireMeta(): MlsEngineAdapterSnapshotLight {
     if (!this.state) throw new RoomError("NOT_READY", "La room n'a pas encore de groupe");
     return this.state;
+  }
+
+  private assertActive(meta: MlsEngineAdapterSnapshotLight): void {
+    if (meta.removed) throw new RoomError("REMOVED", "Vous avez été retiré de ce groupe");
   }
 
   private assertEmpty(): void {
@@ -398,18 +455,23 @@ export abstract class MlsEngineAdapter {
     operation: string,
     fn: (state: Uint8Array, meta: MlsEngineAdapterSnapshotLight) => Promise<T>,
   ): Promise<T> {
-    return this.runner.run(operation, async () => {
-      const meta = this.requireMeta();
+    return this.runner.run(operation, () => this.inGroupNow(fn));
+  }
 
-      if (this.pending) {
-        throw new RoomError(
-          "COMMIT_PENDING",
-          "Un commit est en attente : appelez confirm() ou reject()",
-        );
-      }
+  private async inGroupNow<T>(
+    fn: (state: Uint8Array, meta: MlsEngineAdapterSnapshotLight) => Promise<T>,
+  ): Promise<T> {
+    const meta = this.requireMeta();
+    this.assertActive(meta);
 
-      return fn(await this.readState(), meta);
-    });
+    if (this.pending) {
+      throw new RoomError(
+        "COMMIT_PENDING",
+        "Un commit est en attente : appelez confirm() ou reject()",
+      );
+    }
+
+    return fn(await this.readState(), meta);
   }
 
   private hold(step: MlsEngineAdapterEngineCommit): MlsEngineAdapterCommit {
@@ -443,6 +505,8 @@ export abstract class MlsEngineAdapter {
   ): Promise<MlsEngineAdapterEngineCommit>;
 
   protected abstract engineUpdate(state: Uint8Array): Promise<MlsEngineAdapterEngineCommit>;
+
+  protected abstract engineMembers(state: Uint8Array): Promise<MlsEngineAdapterMember[]>;
 
   protected abstract engineEncrypt(
     state: Uint8Array,

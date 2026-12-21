@@ -15,19 +15,19 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { BytesKeyedStore } from "../src/memory.js";
-import { RoomError, type MlsRoomOptions, type MlsRoomSnapshot } from "../src/mls-engine-adapter.js";
+import { RoomError, type MlsEngineAdapterOptions, type MlsEngineAdapterSnapshot } from "../src/mls-engine-adapter.js";
 import { TsMlsImpl } from "../src/ts-mls/ts-mls-engine-impl.js";
-import { TsMlsRoom } from "../src/ts-mls/ts-mls-engine-adapter.js";
+import { TsMlsEngineAdapter } from "../src/ts-mls/ts-mls-engine-adapter.js";
 import { RunnerError } from "../src/utils/function-runner.js";
 
 // ---------------------------------------------------------------------------
 // Utilitaires
 // ---------------------------------------------------------------------------
 
-type Store = MlsRoomOptions["store"];
+type Store = MlsEngineAdapterOptions["store"];
 
 function memoryStore(options: { failWrites?: () => boolean } = {}) {
-  const db = new BytesKeyedStore<MlsRoomSnapshot>();
+  const db = new BytesKeyedStore<MlsEngineAdapterSnapshot>();
   const store: Store = {
     snapshot: {
       read: (groupId) => db.get(groupId),
@@ -80,7 +80,7 @@ describe("POC-005 — chiffrement et déchiffrement d'un message", () => {
     options: { aliceFailWrites?: () => boolean; othersFailWrites?: () => boolean } = {},
   ) {
     const a = memoryStore({ failWrites: options.aliceFailWrites });
-    const aliceRoom = await TsMlsRoom.open({ impl: alice, store: a.store });
+    const aliceRoom = await TsMlsEngineAdapter.open({ impl: alice, store: a.store });
     await aliceRoom.createGroup();
 
     const keyPackages = await Promise.all(others.map((o) => o.generateKeyPackage()));
@@ -90,7 +90,7 @@ describe("POC-005 — chiffrement et déchiffrement d'un message", () => {
     const members = await Promise.all(
       others.map(async (impl, i) => {
         const m = memoryStore({ failWrites: options.othersFailWrites });
-        const room = await TsMlsRoom.open({ impl, store: m.store });
+        const room = await TsMlsEngineAdapter.open({ impl, store: m.store });
         await room.joinGroup({ welcome: welcome!, keyPackage: keyPackages[i]! });
         return { room, db: m.db };
       }),
@@ -104,7 +104,7 @@ describe("POC-005 — chiffrement et déchiffrement d'un message", () => {
     };
   }
 
-  const stateOf = (side: { room: TsMlsRoom; db: BytesKeyedStore<MlsRoomSnapshot> }) =>
+  const stateOf = (side: { room: TsMlsEngineAdapter; db: BytesKeyedStore<MlsEngineAdapterSnapshot> }) =>
     hex(side.db.get(side.room.groupId)!.state);
 
   // -------------------------------------------------------------------------
@@ -330,7 +330,7 @@ describe("POC-005 — chiffrement et déchiffrement d'un message", () => {
     it("refuse un Welcome présenté comme un message", async () => {
       const g = await group();
       const { store } = memoryStore();
-      const room = await TsMlsRoom.open({ impl: alice, store });
+      const room = await TsMlsEngineAdapter.open({ impl: alice, store });
       await room.createGroup();
       const { welcome } = await room.addMembers((await carol.generateKeyPackage()).publicPackage);
 
@@ -351,7 +351,7 @@ describe("POC-005 — chiffrement et déchiffrement d'un message", () => {
 
     it("rend illisible pour Bob un message envoyé avant son ajout (epoch 0)", async () => {
       const { store } = memoryStore();
-      const aliceRoom = await TsMlsRoom.open({ impl: alice, store });
+      const aliceRoom = await TsMlsEngineAdapter.open({ impl: alice, store });
       await aliceRoom.createGroup();
       const beforeBob = await aliceRoom.send({ text: "avant Bob" });
 
@@ -359,7 +359,7 @@ describe("POC-005 — chiffrement et déchiffrement d'un message", () => {
       const { welcome } = await aliceRoom.addMembers(bobKp.publicPackage);
       await aliceRoom.confirm();
       const m = memoryStore();
-      const bobRoom = await TsMlsRoom.open({ impl: bob, store: m.store });
+      const bobRoom = await TsMlsEngineAdapter.open({ impl: bob, store: m.store });
       await bobRoom.joinGroup({ welcome: welcome!, keyPackage: bobKp });
       const before = hex(m.db.get(bobRoom.groupId)!.state);
 

@@ -10,9 +10,11 @@ import {
   getGroupMembers,
   joinGroup,
   keyPackageDecoder,
+  leafNodeSources,
   makeCustomExtension,
   mlsMessageDecoder,
   mlsMessageEncoder,
+  nodeTypes,
   privateKeyPackageDecoder,
   processKeyPackage,
   processMessage,
@@ -21,11 +23,13 @@ import {
   type ClientState,
   type CreateCommitResult,
   type IncomingMessageCallback,
+  type LeafNode,
 } from "ts-mls";
 import {
   MlsEngineAdapter,
   RoomError,
   type MlsEngineAdapterEngineCommit,
+  type MlsEngineAdapterMember,
   type MlsEngineAdapterReceive,
   type MlsEngineAdapterOptions,
   type MlsEngineAdapterReceived,
@@ -72,6 +76,63 @@ function parseContent(bytes: Uint8Array): { text?: string } {
   }
 
   return value as { text?: string };
+}
+
+/** La feuille d'un membre (indice de feuille, pas de nœud), ou `undefined` si elle est vide. */
+function leafAt(client: ClientState, leafIndex: number): LeafNode | undefined {
+  const node = client.ratchetTree[leafIndex * 2];
+  return node?.nodeType === nodeTypes.leaf ? node.leaf : undefined;
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+/** Refuse d'avance un retrait que le moteur rejetterait avec une erreur brute. */
+function assertRemovable(client: ClientState, memberIndex: number): void {
+  if (memberIndex === Number(client.privatePath.leafIndex)) {
+    throw new RoomError("INVALID_INPUT", "Un membre ne peut pas se retirer lui-même");
+  }
+  if (!leafAt(client, memberIndex)) {
+    throw new RoomError("INVALID_INPUT", `Aucun membre à l'indice ${memberIndex}`);
+  }
+}
+
+/**
+ * Vérifie, sur l'état résultant, qu'un commit de retrait a bien été appliqué AVEC un UpdatePath.
+ * Sans chemin, l'émetteur ne renouvelle pas ses clés et le membre retiré pourrait en dériver
+ * les secrets de l'epoch suivante. Le moteur doit déjà l'interdire ; ce contrôle ne dépend pas
+ * de lui et détecte une régression, à l'émission comme à la réception.
+ */
+export function assertRemovalApplied(
+  before: ClientState,
+  after: ClientState,
+  senderIndex: number,
+  removed: readonly number[],
+): void {
+  const fail = (why: string) => new RoomError("ENGINE_FAILURE", `Retrait non conforme : ${why}`);
+
+  if (after.groupContext.epoch !== before.groupContext.epoch + 1n) {
+    throw fail("l'epoch n'a pas avancé");
+  }
+  for (const index of removed) {
+    if (leafAt(after, index)) throw fail(`le membre ${index} est toujours dans l'arbre`);
+  }
+
+  const previous = leafAt(before, senderIndex);
+  const current = leafAt(after, senderIndex);
+  if (!previous || !current) throw fail("feuille de l'émetteur introuvable");
+  if (
+    current.leafNodeSource !== leafNodeSources.commit ||
+    sameBytes(previous.hpkePublicKey, current.hpkePublicKey)
+  ) {
+    throw fail("pas d'UpdatePath : les clés de l'émetteur n'ont pas été renouvelées");
+  }
+}
+
+/** Ce que la politique a observé dans un commit reçu. */
+interface SeenCommit {
+  sender?: number;
+  removed: number[];
 }
 
 export class TsMlsEngineAdapter extends MlsEngineAdapter {
@@ -206,19 +267,38 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
     state: Uint8Array,
     memberIndex: number,
   ): Promise<MlsEngineAdapterEngineCommit> {
-    return this.withClientState(state, async (client) =>
+    return this.withClientState(state, async (client) => {
+      assertRemovable(client, memberIndex);
+
       // ts-mls génère automatiquement un UpdatePath pour une proposition
       // `remove` (contrairement aux propositions `add`, `psk` et `reinit`).
-      this.commitOf(
-        await createCommit({
-          context: this.impl.context(),
-          state: client,
-          extraProposals: [
-            { proposalType: defaultProposalTypes.remove, remove: { removed: memberIndex } },
-          ],
-        }),
-      ),
-    );
+      const result = await createCommit({
+        context: this.impl.context(),
+        state: client,
+        extraProposals: [
+          { proposalType: defaultProposalTypes.remove, remove: { removed: memberIndex } },
+        ],
+      });
+      // Le moteur n'est pas cru sur parole : on vérifie que le chemin a bien été appliqué.
+      assertRemovalApplied(client, result.newState, Number(client.privatePath.leafIndex), [
+        memberIndex,
+      ]);
+
+      return this.commitOf(result);
+    });
+  }
+
+  protected override engineMembers(state: Uint8Array): Promise<MlsEngineAdapterMember[]> {
+    return this.withClientState(state, async (client) => {
+      const members: MlsEngineAdapterMember[] = [];
+      for (let index = 0; index * 2 < client.ratchetTree.length; index++) {
+        const leaf = leafAt(client, index);
+        if (!leaf) continue;
+        const { identity } = leaf.credential as { identity?: Uint8Array };
+        members.push({ index, identity: identity?.slice() ?? new Uint8Array(0) });
+      }
+      return members;
+    });
   }
 
   protected override engineUpdate(state: Uint8Array): Promise<MlsEngineAdapterEngineCommit> {
@@ -296,16 +376,18 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
           kind: "commit" as const,
           authenticatedData: envelope.authenticatedData.slice(),
           rejected: true,
+          removed: false,
           next: this.stepOf(client),
           content: {},
         };
       }
 
+      const seen: SeenCommit = { removed: [] };
       const result = await processMessage({
         context: this.impl.context(),
         state: client,
         message,
-        callback: this.incomingPolicy(client, policy),
+        callback: this.incomingPolicy(client, policy, seen),
       });
       const next = this.stepOf(result.newState);
       result.consumed.forEach(zeroOutUint8Array);
@@ -317,19 +399,31 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
           authenticatedData: result.aad.slice(),
           senderIndex: result.senderLeafIndex,
           rejected: false,
+          removed: false,
           next,
         };
+      }
+
+      const removed = result.newState.groupActiveState.kind === "removedFromGroup";
+      if (
+        !removed &&
+        result.actionTaken !== "reject" &&
+        seen.removed.length > 0 &&
+        seen.sender !== undefined
+      ) {
+        assertRemovalApplied(client, result.newState, seen.sender, seen.removed);
       }
 
       return {
         // Un message de handshake qui change d'epoch est un commit, sinon un proposal.
         kind:
-          result.newState.groupContext.epoch > client.groupContext.epoch
+          removed || result.newState.groupContext.epoch > client.groupContext.epoch
             ? ("commit" as const)
             : ("proposal" as const),
         authenticatedData: result.aad.slice(),
         senderIndex: result.senderLeafIndex,
         rejected: result.actionTaken === "reject",
+        removed,
         next,
         content: {},
       };
@@ -372,7 +466,12 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
     ordered.sort((a, b) => (a.epoch < b.epoch ? -1 : a.epoch > b.epoch ? 1 : a.index - b.index));
 
     const received: MlsEngineAdapterReceived[] = [];
-    for (const commit of ordered) received.push(await this.receive(commit.bytes));
+    for (const commit of ordered) {
+      const result = await this.receiveNow(commit.bytes);
+      received.push(result);
+      // Retiré du groupe : les commits suivants ne le concernent plus.
+      if (result.removed) break;
+    }
 
     return received;
   }
@@ -382,13 +481,18 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
   // =========================================================================
 
   private stepOf(client: ClientState): MlsEngineAdapterSnapshot {
+    const removed = client.groupActiveState.kind === "removedFromGroup";
+
     return {
       engine: this.engine,
       groupId: client.groupContext.groupId.slice(),
       epoch: client.groupContext.epoch,
       kind: readKind(client),
       memberCount: getGroupMembers(client).length,
-      state: encode(clientStateEncoder, client),
+      // Un membre retiré ne garde aucun secret du groupe.
+      ...(removed
+        ? { removed: true, state: new Uint8Array(0) }
+        : { state: encode(clientStateEncoder, client) }),
     };
   }
 
@@ -407,21 +511,35 @@ export class TsMlsEngineAdapter extends MlsEngineAdapter {
     return commit;
   }
 
-  /** Refuse tout message qui ferait dépasser `policy.maxMembers`. */
+  /**
+   * Applique la politique de la room aux messages reçus (taille maximale, retraits interdits)
+   * et note, pour un commit, qui l'a émis et qui il retire.
+   */
   private incomingPolicy(
     client: ClientState,
     policy: MlsEngineAdapterReceivePolicy,
-  ): IncomingMessageCallback | undefined {
-    const { maxMembers } = policy;
-    if (maxMembers === undefined) return undefined;
-
+    seen: SeenCommit,
+  ): IncomingMessageCallback {
     const members = getGroupMembers(client).length;
+
     return (incoming) => {
       const proposals = incoming.kind === "commit" ? incoming.proposals : [incoming.proposal];
       const adds = proposals.filter(
         (p) => p.proposal.proposalType === defaultProposalTypes.add,
       ).length;
-      return members + adds > maxMembers ? "reject" : "accept";
+      const removals = proposals.flatMap(({ proposal }) =>
+        "remove" in proposal ? [Number(proposal.remove.removed)] : [],
+      );
+
+      if (policy.maxMembers !== undefined && members + adds > policy.maxMembers) return "reject";
+      if (policy.allowRemove === false && removals.length > 0) return "reject";
+
+      if (incoming.kind === "commit") {
+        seen.sender =
+          incoming.senderLeafIndex === undefined ? undefined : Number(incoming.senderLeafIndex);
+        seen.removed = removals;
+      }
+      return "accept";
     };
   }
 

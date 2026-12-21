@@ -20,24 +20,24 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { BytesKeyedStore } from "../src/memory.js";
 import {
   RoomError,
-  type MlsRoomCommit,
-  type MlsRoomOptions,
-  type MlsRoomSnapshot,
+  type MlsEngineAdapterCommit,
+  type MlsEngineAdapterOptions,
+  type MlsEngineAdapterSnapshot,
   type RoomKind,
 } from "../src/mls-engine-adapter.js";
 import { TsMlsImpl } from "../src/ts-mls/ts-mls-engine-impl.js";
-import { TsMlsRoom } from "../src/ts-mls/ts-mls-engine-adapter.js";
+import { TsMlsEngineAdapter } from "../src/ts-mls/ts-mls-engine-adapter.js";
 import { RunnerError } from "../src/utils/function-runner.js";
 
 // ---------------------------------------------------------------------------
 // Utilitaires
 // ---------------------------------------------------------------------------
 
-type Store = MlsRoomOptions["store"];
-type Side = { room: TsMlsRoom; db: BytesKeyedStore<MlsRoomSnapshot>; impl: TsMlsImpl };
+type Store = MlsEngineAdapterOptions["store"];
+type Side = { room: TsMlsEngineAdapter; db: BytesKeyedStore<MlsEngineAdapterSnapshot>; impl: TsMlsImpl };
 
 function memoryStore(options: { failWrites?: () => boolean } = {}) {
-  const db = new BytesKeyedStore<MlsRoomSnapshot>();
+  const db = new BytesKeyedStore<MlsEngineAdapterSnapshot>();
   const store: Store = {
     snapshot: {
       read: (groupId) => db.get(groupId),
@@ -52,7 +52,7 @@ function memoryStore(options: { failWrites?: () => boolean } = {}) {
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
 
-function decodeState(snapshot: MlsRoomSnapshot): ClientState {
+function decodeState(snapshot: MlsEngineAdapterSnapshot): ClientState {
   const state = decode(clientStateDecoder, snapshot.state.slice());
   if (!state) throw new Error("état illisible");
   return state;
@@ -80,7 +80,7 @@ function codeOf(cause: unknown): string {
 }
 
 /** Fait passer l'epoch : `from` met à jour, confirme, et tous les `others` traitent le commit. */
-async function rotate(from: Side, others: Side[]): Promise<MlsRoomCommit> {
+async function rotate(from: Side, others: Side[]): Promise<MlsEngineAdapterCommit> {
   const result = await from.room.update();
   await from.room.confirm();
   for (const other of others) await other.room.receive(result.commit.slice());
@@ -104,7 +104,7 @@ describe("POC-006 — rotation des secrets", () => {
   /** Alice crée un groupe et y ajoute les autres ; tout le monde est à jour (epoch 1). */
   async function group(others: TsMlsImpl[] = [bob], options: { kind?: RoomKind } = {}) {
     const a = memoryStore();
-    const aliceRoom = await TsMlsRoom.open({ impl: alice, store: a.store });
+    const aliceRoom = await TsMlsEngineAdapter.open({ impl: alice, store: a.store });
     await aliceRoom.createGroup({ kind: options.kind });
 
     const keyPackages = await Promise.all(others.map((o) => o.generateKeyPackage()));
@@ -114,7 +114,7 @@ describe("POC-006 — rotation des secrets", () => {
     const members: Side[] = await Promise.all(
       others.map(async (impl, i) => {
         const m = memoryStore();
-        const room = await TsMlsRoom.open({ impl, store: m.store });
+        const room = await TsMlsEngineAdapter.open({ impl, store: m.store });
         await room.joinGroup({ welcome: welcome!, keyPackage: keyPackages[i]! });
         return { room, db: m.db, impl };
       }),
@@ -133,7 +133,7 @@ describe("POC-006 — rotation des secrets", () => {
       groupId: stolen.groupId.slice(),
       state: stolen.state.slice(),
     });
-    const room = await TsMlsRoom.restore(stolen.groupId.slice(), { impl: side.impl, store });
+    const room = await TsMlsEngineAdapter.restore(stolen.groupId.slice(), { impl: side.impl, store });
     return { room, db, impl: side.impl };
   }
 
@@ -151,7 +151,7 @@ describe("POC-006 — rotation des secrets", () => {
       bobHpke: string;
       bobSignature: string;
     };
-    let update: MlsRoomCommit;
+    let update: MlsEngineAdapterCommit;
 
     beforeAll(async () => {
       g = await group();
@@ -270,7 +270,7 @@ describe("POC-006 — rotation des secrets", () => {
 
     it("fonctionne dans un groupe d'un seul membre", async () => {
       const { db, store } = memoryStore();
-      const room = await TsMlsRoom.open({ impl: alice, store });
+      const room = await TsMlsEngineAdapter.open({ impl: alice, store });
       await room.createGroup();
 
       await room.update();
@@ -576,13 +576,13 @@ describe("POC-006 — rotation des secrets", () => {
     it("garde l'état si l'écriture échoue à la réception, puis retraite le même commit", async () => {
       let fail = false;
       const a = memoryStore();
-      const aliceRoom = await TsMlsRoom.open({ impl: alice, store: a.store });
+      const aliceRoom = await TsMlsEngineAdapter.open({ impl: alice, store: a.store });
       await aliceRoom.createGroup();
       const bobKp = await bob.generateKeyPackage();
       const { welcome } = await aliceRoom.addMembers(bobKp.publicPackage);
       await aliceRoom.confirm();
       const m = memoryStore({ failWrites: () => fail });
-      const bobRoom = await TsMlsRoom.open({ impl: bob, store: m.store });
+      const bobRoom = await TsMlsEngineAdapter.open({ impl: bob, store: m.store });
       await bobRoom.joinGroup({ welcome: welcome!, keyPackage: bobKp });
       const bobSide: Side = { room: bobRoom, db: m.db, impl: bob };
 

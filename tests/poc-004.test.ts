@@ -22,8 +22,8 @@ import type { MlsKeyPackage } from "../src/mls-engine-impl.js";
 import { BytesKeyedStore } from "../src/memory.js";
 import {
   RoomError,
-  type MlsRoomOptions,
-  type MlsRoomSnapshot,
+  type MlsEngineAdapterOptions,
+  type MlsEngineAdapterSnapshot,
   type RoomKind,
 } from "../src/mls-engine-adapter.js";
 import {
@@ -31,17 +31,17 @@ import {
   TS_MLS_ENGINE_VERSION,
   TsMlsImpl,
 } from "../src/ts-mls/ts-mls-engine-impl.js";
-import { TsMlsRoom } from "../src/ts-mls/ts-mls-engine-adapter.js";
+import { TsMlsEngineAdapter } from "../src/ts-mls/ts-mls-engine-adapter.js";
 import { RunnerError } from "../src/utils/function-runner.js";
 
 // ---------------------------------------------------------------------------
 // Utilitaires
 // ---------------------------------------------------------------------------
 
-type Store = MlsRoomOptions["store"];
+type Store = MlsEngineAdapterOptions["store"];
 
 function memoryStore(options: { failWrites?: () => boolean } = {}) {
-  const db = new BytesKeyedStore<MlsRoomSnapshot>();
+  const db = new BytesKeyedStore<MlsEngineAdapterSnapshot>();
   const store: Store = {
     snapshot: {
       read: (groupId) => db.get(groupId),
@@ -57,7 +57,7 @@ function memoryStore(options: { failWrites?: () => boolean } = {}) {
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
 const isAllZero = (bytes: Uint8Array) => bytes.every((b) => b === 0);
 
-function decodeState(snapshot: MlsRoomSnapshot): ClientState {
+function decodeState(snapshot: MlsEngineAdapterSnapshot): ClientState {
   const state = decode(clientStateDecoder, snapshot.state.slice());
   if (!state) throw new Error("état illisible");
   return state;
@@ -96,7 +96,7 @@ describe("POC-004 — traitement d'un Welcome", () => {
   /** Alice crée un groupe et ajoute `members` ; les KeyPackages sont ceux publiés par chacun. */
   async function aliceAdds(members: { impl: TsMlsImpl }[], options: { kind?: RoomKind } = {}) {
     const { db, store } = memoryStore();
-    const room = await TsMlsRoom.open({ impl: alice, store });
+    const room = await TsMlsEngineAdapter.open({ impl: alice, store });
     await room.createGroup({ kind: options.kind });
 
     const keyPackages = await Promise.all(members.map((m) => m.impl.generateKeyPackage()));
@@ -108,7 +108,7 @@ describe("POC-004 — traitement d'un Welcome", () => {
 
   async function openRoom(impl: TsMlsImpl, options: { failWrites?: () => boolean } = {}) {
     const { db, store } = memoryStore(options);
-    return { room: await TsMlsRoom.open({ impl, store }), db };
+    return { room: await TsMlsEngineAdapter.open({ impl, store }), db };
   }
 
   /** Un join refusé ne doit ni rendre la room prête ni rien persister. */
@@ -132,12 +132,12 @@ describe("POC-004 — traitement d'un Welcome", () => {
   // -------------------------------------------------------------------------
 
   describe("Bob rejoint après son ajout hors ligne", () => {
-    let aliceRoom: TsMlsRoom;
-    let aliceDb: BytesKeyedStore<MlsRoomSnapshot>;
+    let aliceRoom: TsMlsEngineAdapter;
+    let aliceDb: BytesKeyedStore<MlsEngineAdapterSnapshot>;
     let bobKp: MlsKeyPackage;
     let welcome: Uint8Array;
-    let bobRoom: TsMlsRoom;
-    let bobDb: BytesKeyedStore<MlsRoomSnapshot>;
+    let bobRoom: TsMlsEngineAdapter;
+    let bobDb: BytesKeyedStore<MlsEngineAdapterSnapshot>;
     let inputs: { welcome: string; pub: string; priv: string };
 
     beforeAll(async () => {
@@ -297,7 +297,7 @@ describe("POC-004 — traitement d'un Welcome", () => {
   describe("Welcome ou KeyPackage refusés (rien ne doit être persisté)", () => {
     let welcome: Uint8Array;
     let bobKp: MlsKeyPackage;
-    let aliceRoom: TsMlsRoom;
+    let aliceRoom: TsMlsEngineAdapter;
 
     beforeAll(async () => {
       const added = await aliceAdds([{ impl: bob }]);

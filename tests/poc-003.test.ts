@@ -30,12 +30,12 @@ import type { MlsKeyPackage } from "../src/mls-engine-impl.js";
 import { BytesKeyedStore } from "../src/memory.js";
 import {
   RoomError,
-  type MlsRoomOptions,
-  type MlsRoomSnapshot,
+  type MlsEngineAdapterOptions,
+  type MlsEngineAdapterSnapshot,
   type RoomKind,
 } from "../src/mls-engine-adapter.js";
 import { TsMlsImpl } from "../src/ts-mls/ts-mls-engine-impl.js";
-import { TsMlsRoom } from "../src/ts-mls/ts-mls-engine-adapter.js";
+import { TsMlsEngineAdapter } from "../src/ts-mls/ts-mls-engine-adapter.js";
 import { RunnerError } from "../src/utils/function-runner.js";
 
 const SUITE_ID = 1; // MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
@@ -44,10 +44,10 @@ const SUITE_ID = 1; // MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
 // Utilitaires
 // ---------------------------------------------------------------------------
 
-type Store = MlsRoomOptions["store"];
+type Store = MlsEngineAdapterOptions["store"];
 
 function memoryStore(options: { failWrites?: () => boolean } = {}) {
-  const db = new BytesKeyedStore<MlsRoomSnapshot>();
+  const db = new BytesKeyedStore<MlsEngineAdapterSnapshot>();
   const store: Store = {
     snapshot: {
       read: (groupId) => db.get(groupId),
@@ -65,13 +65,13 @@ const isAllZero = (bytes: Uint8Array) => bytes.every((b) => b === 0);
 const contains = (haystack: Uint8Array, needle: Uint8Array) =>
   Buffer.from(haystack).includes(Buffer.from(needle));
 
-function decodeState(snapshot: MlsRoomSnapshot): ClientState {
+function decodeState(snapshot: MlsEngineAdapterSnapshot): ClientState {
   const state = decode(clientStateDecoder, snapshot.state.slice());
   if (!state) throw new Error("état illisible");
   return state;
 }
 
-function identitiesOf(snapshot: MlsRoomSnapshot): string[] {
+function identitiesOf(snapshot: MlsEngineAdapterSnapshot): string[] {
   return getGroupMembers(decodeState(snapshot)).map((leaf) =>
     new TextDecoder().decode((leaf.credential as { identity: Uint8Array }).identity),
   );
@@ -110,15 +110,15 @@ describe("POC-003 — ajout d'un membre hors ligne", () => {
 
   async function aliceRoom(options: { kind?: RoomKind; failWrites?: () => boolean } = {}) {
     const { db, store } = memoryStore({ failWrites: options.failWrites });
-    const room = await TsMlsRoom.open({ impl: alice, store });
+    const room = await TsMlsEngineAdapter.open({ impl: alice, store });
     await room.createGroup({ kind: options.kind });
     return { room, db };
   }
 
   /** Tente un ajout qui doit échouer, et vérifie que rien n'a bougé. */
   async function expectAddRejected(
-    room: TsMlsRoom,
-    db: BytesKeyedStore<MlsRoomSnapshot>,
+    room: TsMlsEngineAdapter,
+    db: BytesKeyedStore<MlsEngineAdapterSnapshot>,
     keyPackages: Uint8Array | Uint8Array[],
   ): Promise<unknown> {
     const before = {
@@ -144,8 +144,8 @@ describe("POC-003 — ajout d'un membre hors ligne", () => {
   // -------------------------------------------------------------------------
 
   describe("ajout de Bob hors ligne", () => {
-    let room: TsMlsRoom;
-    let db: BytesKeyedStore<MlsRoomSnapshot>;
+    let room: TsMlsEngineAdapter;
+    let db: BytesKeyedStore<MlsEngineAdapterSnapshot>;
     let bobKp: MlsKeyPackage;
     let aliceStateBefore: string;
     let result: { commit: Uint8Array; welcome?: Uint8Array };

@@ -17,15 +17,15 @@ import type { MlsKeyPackage } from "../src/mls-engine-impl.js";
 import {
   DIRECT_ROOM_MAX_MEMBERS,
   RoomError,
-  type MlsRoomOptions,
-  type MlsRoomSnapshot,
+  type MlsEngineAdapterOptions,
+  type MlsEngineAdapterSnapshot,
 } from "../src/mls-engine-adapter.js";
 import {
   KIND_EXTENSION,
   TS_MLS_ENGINE_VERSION,
   TsMlsImpl,
 } from "../src/ts-mls/ts-mls-engine-impl.js";
-import { TsMlsRoom } from "../src/ts-mls/ts-mls-engine-adapter.js";
+import { TsMlsEngineAdapter } from "../src/ts-mls/ts-mls-engine-adapter.js";
 import { RunnerError } from "../src/utils/function-runner.js";
 
 const SUITE_ID = 1; // MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
@@ -35,10 +35,10 @@ const MLS_10 = 1;
 // Utilitaires
 // ---------------------------------------------------------------------------
 
-type Store = MlsRoomOptions["store"];
+type Store = MlsEngineAdapterOptions["store"];
 
 function memoryStore(options: { failWrites?: () => boolean } = {}) {
-  const db = new BytesKeyedStore<MlsRoomSnapshot>();
+  const db = new BytesKeyedStore<MlsEngineAdapterSnapshot>();
   const store: Store = {
     snapshot: {
       read: (groupId) => db.get(groupId),
@@ -67,7 +67,7 @@ async function roomErrorCode(promise: Promise<unknown>): Promise<string | undefi
   return undefined;
 }
 
-function decodeState(snapshot: MlsRoomSnapshot): ClientState {
+function decodeState(snapshot: MlsEngineAdapterSnapshot): ClientState {
   const state = decode(clientStateDecoder, snapshot.state.slice());
   if (!state) throw new Error("état illisible");
   return state;
@@ -85,7 +85,7 @@ describe("POC-002 — création d'un groupe MLS", () => {
     });
   });
 
-  const openRoom = (store: Store) => TsMlsRoom.open({ impl: alice, store });
+  const openRoom = (store: Store) => TsMlsEngineAdapter.open({ impl: alice, store });
 
   describe("room vide", () => {
     it("n'est pas prête et refuse toute lecture ou opération", async () => {
@@ -118,8 +118,8 @@ describe("POC-002 — création d'un groupe MLS", () => {
   });
 
   describe("création par défaut", () => {
-    let room: TsMlsRoom;
-    let db: BytesKeyedStore<MlsRoomSnapshot>;
+    let room: TsMlsEngineAdapter;
+    let db: BytesKeyedStore<MlsEngineAdapterSnapshot>;
 
     beforeAll(async () => {
       const made = memoryStore();
