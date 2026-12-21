@@ -14,13 +14,26 @@
     "lint:fix": "oxlint -c .oxlintrc.json --fix .",
     "quality": "node scripts/quality-check.mjs",
     "style": "node scripts/check-style.mjs",
-    "test": "pnpm --recursive --if-present run test",
+    "test": "vitest run --config vitest.config.ts",
+    "test:unit": "node scripts/run-test-category.mjs unit",
+    "test:integration": "node scripts/run-test-category.mjs integration",
+    "test:conformance": "node scripts/run-test-category.mjs conformance",
+    "test:interop": "node scripts/run-test-category.mjs interop",
+    "test:security": "node scripts/run-test-category.mjs security",
+    "test:multi-runtime": "node scripts/run-test-category.mjs multi-runtime",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "test:coverage": "vitest run --config vitest.config.ts --coverage",
     "typecheck": "pnpm --recursive --if-present run typecheck"
   },
   "devDependencies": {
+    "@vitest/browser": "^5.1.2",
+    "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "typescript": "^7.0.2"
+    "playwright": "^1.57.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.29.0"
 }
