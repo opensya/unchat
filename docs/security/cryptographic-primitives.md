@@ -1,7 +1,7 @@
 # Politique des primitives cryptographiques
 
-**Statut :** accepté sous conditions  
-**Issue :** [SPEC-014](https://github.com/opensya/unchat/issues/24)  
+**Statut :** accepté sous conditions
+**Issue :** [SPEC-014](https://github.com/opensya/unchat/issues/24)
 **ADR :** [ADR-0006](../adr/0006-cryptographic-provider.md)
 
 ## 1. Règle générale

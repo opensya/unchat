@@ -1,8 +1,8 @@
 # ADR-0006 — Contrat et fournisseurs de primitives cryptographiques
 
-**Statut :** accepté sous conditions  
-**Date :** 2026-12-21  
-**Issue :** [SPEC-014](https://github.com/opensya/unchat/issues/24)  
+**Statut :** accepté sous conditions
+**Date :** 2026-12-21
+**Issue :** [SPEC-014](https://github.com/opensya/unchat/issues/24)
 **Remplace :** aucune
 
 ## Contexte

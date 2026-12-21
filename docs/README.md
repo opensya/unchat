@@ -24,11 +24,13 @@ sans recopier leur contenu.
 - [Règles de dépendances](architecture/dependency-rules.md)
 - [Flux protocolaires](architecture/protocol-flows.md)
 - [Cycle de vie des clés et états MLS](architecture/key-lifecycle.md)
+- [Ports d'aléa et de protection du matériel secret](architecture/secure-material.md)
 - [Distribution des packages](architecture/distribution.md)
 
 ## Sécurité
 
 - [Garanties de sécurité](security/security-guarantees.md)
+- [Politique de gestion du matériel de clé](security/key-material-policy.md)
 - [Modèle de menace](security/threat-model.md)
 - [Frontières de confiance](security/trust-boundaries.md)
 - [Politique d'évaluation des dépendances](security/dependency-policy.md)
