@@ -2,3 +2,4 @@
 export const unchatClientPackage = "@unchatjs/client" as const;
 
 export { WebCryptoRandomSource } from "./crypto/web-crypto-random.js";
+export { WebCryptoProvider } from "./crypto/web-crypto-provider.js";

@@ -10,3 +10,22 @@ export {
   type SecretMaterialPort,
   type SecureRandomPort,
 } from "./secure-material.js";
+
+export {
+  CRYPTO_PROVIDER_CONTRACT_VERSION,
+  DEFAULT_MLS_CIPHERSUITE,
+  CryptoProviderError,
+} from "./crypto.js";
+export type {
+  AeadDecryptInput,
+  AeadInput,
+  CryptoAeadAlgorithm,
+  CryptoErrorCode,
+  CryptoHashAlgorithm,
+  CryptoKeyAgreementAlgorithm,
+  CryptoKeyPair,
+  CryptoProvider,
+  CryptoProviderCapabilities,
+  CryptoSignatureAlgorithm,
+  HkdfInput,
+} from "./crypto.js";
