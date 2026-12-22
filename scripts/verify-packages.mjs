@@ -53,7 +53,7 @@ try {
   );
   run(
     packageManager,
-    ["add", "--offline", "--ignore-scripts", "--lockfile=false", archives[1], archives[2]],
+    ["add", "--ignore-scripts", "--lockfile=false", archives[1], archives[2]],
     packageTestDirectory,
   );
   run(
