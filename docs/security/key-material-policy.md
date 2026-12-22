@@ -50,6 +50,12 @@ de vie exploitable du secret, mais ne constitue pas une garantie physique :
 JavaScript peut avoir créé des copies invisibles dans le moteur JS, le JIT,
 les traces de débogage ou des structures natives.
 
+Une room MLS doit effacer dans `dispose()` tous les états candidats d'un Commit
+encore en mémoire, y compris l'état qui aurait été choisi si la coordination
+avait abouti autrement. La fermeture de la room ne doit pas supprimer le
+snapshot persistant : cette destruction nécessite une opération de stockage
+distincte et explicitement autorisée.
+
 ## 5. Non-exposition
 
 Les règles suivantes sont obligatoires :

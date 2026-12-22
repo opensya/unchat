@@ -19,6 +19,7 @@ la distribution.
 | [0009](0009-device-identities.md)                   | Identités cryptographiques par appareil                   | Accepté sous conditions |
 | [0010](0010-key-package-lifecycle.md)               | Cycle de vie local des KeyPackages                        | Accepté sous conditions |
 | [0011](0011-device-authorization-and-revocation.md) | Autorisation et révocation cryptographiques des appareils | Accepté sous conditions |
+| [0012](0012-mls-engine-integration.md)              | Intégration du moteur MLS derrière un contrat neutre      | Accepté sous conditions |
 
 Une décision acceptée sous conditions reste soumise à ses critères de
 validation. Elle ne doit pas être présentée comme une garantie de production

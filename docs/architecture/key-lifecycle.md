@@ -88,6 +88,11 @@ stateDiagram-v2
 
 Si la persistance échoue, le Commit reste en attente et l'opération de confirmation peut être rejouée. Aucun message applicatif ne doit être exposé avec un état non persisté.
 
+Lorsque la room est fermée avant la décision du serveur, `dispose()` efface les
+états `onAccept` et `onReject` conservés en mémoire. Le snapshot déjà persisté
+n'est pas supprimé par cette fermeture ; une nouvelle instance doit le restaurer
+explicitement et vérifier sa compatibilité avant toute opération.
+
 ## 9. Effacement
 
-Les valeurs consommées retournées par le moteur doivent être effacées dès que possible. Cette opération est un best-effort en JavaScript : le projet ne doit pas promettre l'effacement physique de toutes les copies mémoire.
+Les valeurs consommées retournées par le moteur doivent être effacées dès que possible. Lorsqu'un Commit possède deux états candidats, les deux sont sensibles, y compris l'état qui ne sera finalement pas adopté. `dispose()` les remet tous les deux au `SecretMaterialPort` avant de libérer la room. Cette opération est un best-effort en JavaScript : le projet ne doit pas promettre l'effacement physique de toutes les copies mémoire.

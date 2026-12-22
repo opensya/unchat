@@ -11,6 +11,7 @@ import type {
   EngineGroupState,
   EngineReceivePolicy,
 } from "./engine-port.js";
+import type { MlsKeyPackageService } from "../key-package/mls-key-package-service.js";
 import { OperationQueue } from "./operation-queue.js";
 import { RoomError } from "./room-error.js";
 import {
@@ -160,20 +161,34 @@ export class MlsRoom {
   }): Promise<void> {
     return this.queue.run("createGroup", async () => {
       this.assertEmpty();
-      const kind = input.kind ?? "group";
-      const groupId = input.groupId?.slice() ?? this.randomBytes(16);
+      await this.createGroupWithPrivatePackage(input);
+    });
+  }
 
-      try {
-        const group = await this.deps.engine.createGroup({
-          groupId,
-          kind,
-          publicPackage: input.publicPackage.slice(),
-          privatePackage: input.privatePackage.slice(),
-        });
-        await this.persistNew(group);
-      } finally {
-        this.secrets.wipe(input.privatePackage);
-      }
+  /** Crée une room en consommant un KeyPackage géré par le service local. */
+  public createGroupFromKeyPackage<Credential>(input: {
+    readonly packageService: MlsKeyPackageService<Credential>;
+    readonly packageId: string;
+    readonly reservationId: string;
+    readonly kind?: RoomKind;
+    readonly groupId?: Uint8Array;
+  }): Promise<void> {
+    return this.queue.run("createGroupFromKeyPackage", async () => {
+      this.assertEmpty();
+      const reserved = input.packageService.reserve(input.packageId, input.reservationId);
+      await input.packageService.validate(input.packageId);
+      await input.packageService.consume(
+        input.packageId,
+        input.reservationId,
+        async (privatePackage) => {
+          await this.createGroupWithPrivatePackage({
+            ...(input.kind === undefined ? {} : { kind: input.kind }),
+            ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
+            publicPackage: reserved.publicPackage,
+            privatePackage,
+          });
+        },
+      );
     });
   }
 
@@ -184,16 +199,32 @@ export class MlsRoom {
   }): Promise<void> {
     return this.queue.run("joinGroup", async () => {
       this.assertEmpty();
-      try {
-        const group = await this.deps.engine.joinGroup({
-          welcome: input.welcome.slice(),
-          publicPackage: input.publicPackage.slice(),
-          privatePackage: input.privatePackage.slice(),
-        });
-        await this.persistNew(group);
-      } finally {
-        this.secrets.wipe(input.privatePackage);
-      }
+      await this.joinGroupWithPrivatePackage(input);
+    });
+  }
+
+  /** Rejoint une room en consommant le KeyPackage privé local une seule fois. */
+  public joinGroupFromKeyPackage<Credential>(input: {
+    readonly packageService: MlsKeyPackageService<Credential>;
+    readonly packageId: string;
+    readonly reservationId: string;
+    readonly welcome: Uint8Array;
+  }): Promise<void> {
+    return this.queue.run("joinGroupFromKeyPackage", async () => {
+      this.assertEmpty();
+      const reserved = input.packageService.reserve(input.packageId, input.reservationId);
+      await input.packageService.validate(input.packageId);
+      await input.packageService.consume(
+        input.packageId,
+        input.reservationId,
+        async (privatePackage) => {
+          await this.joinGroupWithPrivatePackage({
+            welcome: input.welcome,
+            publicPackage: reserved.publicPackage,
+            privatePackage,
+          });
+        },
+      );
     });
   }
 
@@ -302,8 +333,17 @@ export class MlsRoom {
   public dispose(): void {
     this.disposed = true;
     this.queue.dispose();
+    const pending = this.pending;
     this.pending = undefined;
     this.meta = undefined;
+    this.wipePendingCommit(pending);
+  }
+
+  /** Efface les deux états alternatifs conservés pendant un commit local. */
+  private wipePendingCommit(pending: PendingCommit | undefined): void {
+    if (!pending) return;
+    this.secrets.wipe(pending.onAccept.engineState);
+    this.secrets.wipe(pending.onReject.engineState);
   }
 
   private settle(
@@ -353,6 +393,45 @@ export class MlsRoom {
       revision: 1,
       snapshotKey: key,
     };
+  }
+
+  private async createGroupWithPrivatePackage(input: {
+    readonly kind?: RoomKind;
+    readonly groupId?: Uint8Array;
+    readonly publicPackage: Uint8Array;
+    readonly privatePackage: Uint8Array;
+  }): Promise<void> {
+    const kind = input.kind ?? "group";
+    const groupId = input.groupId?.slice() ?? this.randomBytes(16);
+
+    try {
+      const group = await this.deps.engine.createGroup({
+        groupId,
+        kind,
+        publicPackage: input.publicPackage.slice(),
+        privatePackage: input.privatePackage.slice(),
+      });
+      await this.persistNew(group);
+    } finally {
+      this.secrets.wipe(input.privatePackage);
+    }
+  }
+
+  private async joinGroupWithPrivatePackage(input: {
+    readonly welcome: Uint8Array;
+    readonly publicPackage: Uint8Array;
+    readonly privatePackage: Uint8Array;
+  }): Promise<void> {
+    try {
+      const group = await this.deps.engine.joinGroup({
+        welcome: input.welcome.slice(),
+        publicPackage: input.publicPackage.slice(),
+        privatePackage: input.privatePackage.slice(),
+      });
+      await this.persistNew(group);
+    } finally {
+      this.secrets.wipe(input.privatePackage);
+    }
   }
 
   private async persistUpdate(meta: RoomMeta, group: EngineGroupState): Promise<void> {

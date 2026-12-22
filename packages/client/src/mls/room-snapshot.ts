@@ -1,8 +1,4 @@
-import {
-  assertValidSnapshot,
-  cloneSnapshot,
-  type CryptographicSnapshot,
-} from "@unchatjs/shared";
+import { assertValidSnapshot, cloneSnapshot, type CryptographicSnapshot } from "@unchatjs/shared";
 
 import { RoomError } from "./room-error.js";
 import type { EngineDescriptor, RoomKind } from "./room-types.js";
@@ -82,9 +78,7 @@ export function decodeRoomSnapshot(snapshot: CryptographicSnapshot): {
   };
 }
 
-export function toEngineGroupState(
-  snapshot: CryptographicSnapshot,
-): EngineGroupState {
+export function toEngineGroupState(snapshot: CryptographicSnapshot): EngineGroupState {
   const decoded = decodeRoomSnapshot(snapshot);
   return {
     engine: decoded.meta.engine,

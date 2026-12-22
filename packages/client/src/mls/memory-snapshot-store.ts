@@ -39,7 +39,10 @@ export class MemorySnapshotStore implements TransactionalSnapshotStore {
       }
     } else {
       if (!current) {
-        throw new SnapshotPersistenceError("CONFLICT", "Snapshot introuvable pour la révision attendue");
+        throw new SnapshotPersistenceError(
+          "CONFLICT",
+          "Snapshot introuvable pour la révision attendue",
+        );
       }
       if (current.revision !== expectedRevision) {
         throw new SnapshotPersistenceError("CONFLICT", "Révision de snapshot concurrente");

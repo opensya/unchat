@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unsafeTestingAuthenticationService } from "ts-mls";
+import { bestEffortSecretMaterial, type SecretMaterialPort } from "@unchatjs/shared";
 
 import {
   MemorySnapshotStore,
@@ -26,13 +27,18 @@ async function openRoom(input: {
   readonly store: MemorySnapshotStore;
   readonly kind?: "direct" | "group";
   readonly id?: Uint8Array;
+  readonly secrets?: SecretMaterialPort;
 }) {
   const keyPackage = await generateKeyPackage(input.deviceId);
   const engine = await TsMlsEnginePort.create({
     authService: unsafeTestingAuthenticationService,
     identity: input.deviceId,
   });
-  const room = MlsRoom.open({ engine, store: input.store });
+  const room = MlsRoom.open({
+    engine,
+    store: input.store,
+    ...(input.secrets === undefined ? {} : { secrets: input.secrets }),
+  });
 
   await room.createGroup({
     kind: input.kind,
@@ -105,6 +111,34 @@ describe("MlsRoom", () => {
     expect(room.memberCount).toBe(1);
     expect(room.epoch).toBe(0n);
     expect(room.hasPendingCommit).toBe(false);
+  });
+
+  it("efface les états secrets d'un commit en attente lors de dispose", async () => {
+    const wiped: Uint8Array[] = [];
+    const beforeWipe: Uint8Array[] = [];
+    const secrets: SecretMaterialPort = {
+      ...bestEffortSecretMaterial,
+      wipe(bytes) {
+        if (bytes) {
+          beforeWipe.push(bytes.slice());
+          wiped.push(bytes);
+        }
+        bestEffortSecretMaterial.wipe(bytes);
+      },
+    };
+    const store = new MemorySnapshotStore();
+    const { room } = await openRoom({ deviceId: "alice", store, secrets });
+    const bobPackage = await generateKeyPackage("bob");
+    beforeWipe.length = 0;
+    wiped.length = 0;
+
+    await room.addMembers(bobPackage.publicPackage);
+    room.dispose();
+
+    expect(room.lifecycle).toBe("disposed");
+    expect(beforeWipe).toHaveLength(2);
+    expect(beforeWipe.every((state) => state.some((byte) => byte !== 0))).toBe(true);
+    expect(wiped.every((state) => state.every((byte) => byte === 0))).toBe(true);
   });
 
   it("applique la politique des conversations directes", async () => {
