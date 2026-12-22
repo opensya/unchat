@@ -25,6 +25,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
     "@unchatjs/shared": "workspace:*",
     "ts-mls": "^2.0.0"
   },

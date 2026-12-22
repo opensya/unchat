@@ -1,27 +1,63 @@
 import { describe, expect, it } from "vitest";
+import { unsafeTestingAuthenticationService } from "ts-mls";
 
 import {
-  FakeMlsEnginePort,
   MemorySnapshotStore,
   MlsRoom,
   RoomError,
   snapshotKeyFromGroupId,
+  TsMlsEnginePort,
+  TsMlsKeyPackageProvider,
 } from "../src/mls/index.js";
 
-const publicPackage = new Uint8Array([1, 2, 3]);
-const privatePackage = () => new Uint8Array([9, 8, 7, 6]);
+interface TestCredential {
+  readonly deviceId: string;
+}
+
+const groupId = new Uint8Array([10, 20, 30]);
+
+async function generateKeyPackage(deviceId: string) {
+  const provider = new TsMlsKeyPackageProvider<TestCredential>();
+  return provider.generate({ credential: { deviceId } });
+}
+
+async function openRoom(input: {
+  readonly deviceId: string;
+  readonly store: MemorySnapshotStore;
+  readonly kind?: "direct" | "group";
+  readonly id?: Uint8Array;
+}) {
+  const keyPackage = await generateKeyPackage(input.deviceId);
+  const engine = await TsMlsEnginePort.create({
+    authService: unsafeTestingAuthenticationService,
+    identity: input.deviceId,
+  });
+  const room = MlsRoom.open({ engine, store: input.store });
+
+  await room.createGroup({
+    kind: input.kind,
+    groupId: input.id,
+    publicPackage: keyPackage.publicPackage,
+    privatePackage: keyPackage.privatePackage,
+  });
+
+  return { engine, keyPackage, room };
+}
+
+function requireWelcome(welcome: Uint8Array | undefined): Uint8Array {
+  if (welcome === undefined) {
+    throw new Error("Le commit de test doit contenir un Welcome");
+  }
+  return welcome;
+}
 
 describe("MlsRoom", () => {
   it("crée un groupe, envoie un message et restaure l'état", async () => {
     const store = new MemorySnapshotStore();
-    const engine = new FakeMlsEnginePort();
-    const room = MlsRoom.open({ engine, store });
-
-    await room.createGroup({
-      kind: "group",
-      groupId: new Uint8Array([10, 20, 30]),
-      publicPackage,
-      privatePackage: privatePackage(),
+    const { engine, room } = await openRoom({
+      deviceId: "alice",
+      id: groupId,
+      store,
     });
 
     expect(room.lifecycle).toBe("ready");
@@ -32,22 +68,18 @@ describe("MlsRoom", () => {
     expect(message.byteLength).toBeGreaterThan(0);
     expect(room.epoch).toBe(0n);
 
-    const restored = await MlsRoom.restore(new Uint8Array([10, 20, 30]), { engine, store });
+    const restored = await MlsRoom.restore(groupId, { engine, store });
     expect(restored.memberCount).toBe(1);
     expect(restored.kind).toBe("group");
-    expect(await store.read(snapshotKeyFromGroupId(new Uint8Array([10, 20, 30])))).toBeDefined();
+    await expect(store.read(snapshotKeyFromGroupId(groupId))).resolves.toBeDefined();
   });
 
-  it("ajoute un membre via commit en attente puis confirm", async () => {
+  it("ajoute un membre via commit en attente puis confirme", async () => {
     const store = new MemorySnapshotStore();
-    const room = MlsRoom.open({ engine: new FakeMlsEnginePort(), store });
+    const { room } = await openRoom({ deviceId: "alice", store });
+    const bobPackage = await generateKeyPackage("bob");
 
-    await room.createGroup({
-      publicPackage,
-      privatePackage: privatePackage(),
-    });
-
-    const pending = await room.addMembers(new Uint8Array([4, 5, 6]));
+    const pending = await room.addMembers(bobPackage.publicPackage);
     expect(room.hasPendingCommit).toBe(true);
     expect(pending.welcome).toBeDefined();
     expect(room.lifecycle).toBe("commit-pending");
@@ -64,14 +96,10 @@ describe("MlsRoom", () => {
 
   it("rejette un commit en attente sans avancer l'epoch de groupe", async () => {
     const store = new MemorySnapshotStore();
-    const room = MlsRoom.open({ engine: new FakeMlsEnginePort(), store });
+    const { room } = await openRoom({ deviceId: "alice", store });
+    const bobPackage = await generateKeyPackage("bob");
 
-    await room.createGroup({
-      publicPackage,
-      privatePackage: privatePackage(),
-    });
-
-    await room.addMembers(new Uint8Array([4, 5, 6]));
+    await room.addMembers(bobPackage.publicPackage);
     await room.reject();
 
     expect(room.memberCount).toBe(1);
@@ -81,44 +109,43 @@ describe("MlsRoom", () => {
 
   it("applique la politique des conversations directes", async () => {
     const store = new MemorySnapshotStore();
-    const room = MlsRoom.open({ engine: new FakeMlsEnginePort(), store });
+    const { room } = await openRoom({ deviceId: "alice", kind: "direct", store });
+    const bobPackage = await generateKeyPackage("bob");
+    const charliePackage = await generateKeyPackage("charlie");
 
-    await room.createGroup({
-      kind: "direct",
-      publicPackage,
-      privatePackage: privatePackage(),
-    });
-
-    await room.addMembers(new Uint8Array([4, 5, 6]));
+    await room.addMembers(bobPackage.publicPackage);
     await room.confirm();
 
-    await expect(room.addMembers(new Uint8Array([7, 8, 9]))).rejects.toBeInstanceOf(RoomError);
-    await expect(room.addMembers(new Uint8Array([7, 8, 9]))).rejects.toMatchObject({
+    await expect(room.addMembers(charliePackage.publicPackage)).rejects.toBeInstanceOf(RoomError);
+    await expect(room.addMembers(charliePackage.publicPackage)).rejects.toMatchObject({
       code: "POLICY_VIOLATION",
     });
-
     await expect(room.removeMember(1)).rejects.toMatchObject({ code: "POLICY_VIOLATION" });
   });
 
   it("permet à un second membre de rejoindre via Welcome", async () => {
-    const store = new MemorySnapshotStore();
-    const alice = MlsRoom.open({ engine: new FakeMlsEnginePort(), store });
-
-    await alice.createGroup({
-      groupId: new Uint8Array([1, 1, 1]),
-      publicPackage,
-      privatePackage: privatePackage(),
+    const aliceStore = new MemorySnapshotStore();
+    const { room: alice } = await openRoom({
+      deviceId: "alice",
+      id: new Uint8Array([1, 1, 1]),
+      store: aliceStore,
     });
+    const bobPackage = await generateKeyPackage("bob");
 
-    const pending = await alice.addMembers(new Uint8Array([4, 5, 6]));
+    const pending = await alice.addMembers(bobPackage.publicPackage);
+    const welcome = requireWelcome(pending.welcome);
     await alice.confirm();
 
+    const bobEngine = await TsMlsEnginePort.create({
+      authService: unsafeTestingAuthenticationService,
+      identity: "bob",
+    });
     const bobStore = new MemorySnapshotStore();
-    const bob = MlsRoom.open({ engine: new FakeMlsEnginePort(), store: bobStore });
+    const bob = MlsRoom.open({ engine: bobEngine, store: bobStore });
     await bob.joinGroup({
-      welcome: pending.welcome!,
-      publicPackage,
-      privatePackage: privatePackage(),
+      welcome,
+      publicPackage: bobPackage.publicPackage,
+      privatePackage: bobPackage.privatePackage,
     });
 
     expect(bob.memberCount).toBe(2);

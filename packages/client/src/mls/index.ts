@@ -20,7 +20,6 @@ export type {
 export { ROOM_SNAPSHOT_FORMAT, snapshotKeyFromGroupId } from "./room-snapshot.js";
 export { MemorySnapshotStore } from "./memory-snapshot-store.js";
 export { MlsRoom, type MlsRoomDependencies } from "./room.js";
-export { FakeMlsEnginePort } from "./testing/fake-engine-port.js";
 export {
   TsMlsEnginePort,
   TS_MLS_ENGINE_VERSION,

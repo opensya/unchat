@@ -6,3 +6,5 @@ export { WebCryptoProvider } from "./crypto/web-crypto-provider.js";
 export { MlsIdentityStore } from "./identity/mls-identity-store.js";
 export { DeviceAuthorizationService } from "./identity/device-authorization-service.js";
 export { MlsKeyPackageService } from "./key-package/mls-key-package-service.js";
+
+export * from "./mls/index.js";

@@ -5,7 +5,12 @@ import {
   bestEffortSecretMaterial,
 } from "@unchatjs/shared";
 
-import type { MlsEnginePort, EngineCommitResult, EngineGroupState } from "./engine-port.js";
+import type {
+  MlsEnginePort,
+  EngineCommitResult,
+  EngineGroupState,
+  EngineReceivePolicy,
+} from "./engine-port.js";
 import { OperationQueue } from "./operation-queue.js";
 import { RoomError } from "./room-error.js";
 import {
@@ -81,10 +86,7 @@ export class MlsRoom {
   }
 
   /** Restaure une room depuis le store transactionnel. */
-  public static async restore(
-    groupId: Uint8Array,
-    deps: MlsRoomDependencies,
-  ): Promise<MlsRoom> {
+  public static async restore(groupId: Uint8Array, deps: MlsRoomDependencies): Promise<MlsRoom> {
     const room = MlsRoom.open(deps);
     await room.queue.run("restore", async () => {
       const key = snapshotKeyFromGroupId(groupId);
@@ -150,14 +152,12 @@ export class MlsRoom {
     return this.pending !== undefined;
   }
 
-  public createGroup(
-    input: {
-      readonly kind?: RoomKind;
-      readonly groupId?: Uint8Array;
-      readonly publicPackage: Uint8Array;
-      readonly privatePackage: Uint8Array;
-    },
-  ): Promise<void> {
+  public createGroup(input: {
+    readonly kind?: RoomKind;
+    readonly groupId?: Uint8Array;
+    readonly publicPackage: Uint8Array;
+    readonly privatePackage: Uint8Array;
+  }): Promise<void> {
     return this.queue.run("createGroup", async () => {
       this.assertEmpty();
       const kind = input.kind ?? "group";
@@ -203,10 +203,7 @@ export class MlsRoom {
       if (packages.length === 0) {
         throw new RoomError("INVALID_INPUT", "Aucun KeyPackage à ajouter");
       }
-      if (
-        meta.kind === "direct" &&
-        meta.memberCount + packages.length > DIRECT_ROOM_MAX_MEMBERS
-      ) {
+      if (meta.kind === "direct" && meta.memberCount + packages.length > DIRECT_ROOM_MAX_MEMBERS) {
         throw new RoomError(
           "POLICY_VIOLATION",
           "Une conversation directe ne peut pas dépasser deux membres",
@@ -328,7 +325,7 @@ export class MlsRoom {
 
   private hold(step: EngineCommitResult): RoomCommit {
     this.pending = { onAccept: step.onAccept, onReject: step.onReject };
-    return { commit: step.commit, welcome: step.welcome };
+    return { commit: step.commit, welcome: step.welcome } as RoomCommit;
   }
 
   private inGroup<T>(
@@ -387,11 +384,11 @@ export class MlsRoom {
     return toEngineGroupState(snapshot).engineState;
   }
 
-  private policyFor(meta: RoomMeta) {
+  private policyFor(meta: RoomMeta): EngineReceivePolicy {
     return {
       maxMembers: meta.kind === "direct" ? DIRECT_ROOM_MAX_MEMBERS : undefined,
       allowRemove: meta.kind !== "direct",
-    };
+    } as EngineReceivePolicy;
   }
 
   private requireMeta(): RoomMeta {
@@ -433,9 +430,7 @@ function toReceiveResult(result: {
   return {
     kind: result.kind,
     content: result.content,
-    ...(result.authenticatedData
-      ? { authenticatedData: result.authenticatedData.slice() }
-      : {}),
+    ...(result.authenticatedData ? { authenticatedData: result.authenticatedData.slice() } : {}),
     ...(result.senderIndex !== undefined ? { senderIndex: result.senderIndex } : {}),
     rejected: result.rejected,
     ...(result.reason ? { reason: result.reason } : {}),
