@@ -94,6 +94,13 @@ Un Commit local produit deux états candidats :
 
 La room interdit les opérations concurrentes et bloque les nouvelles transitions tant que le Commit précédent n'a pas été confirmé ou rejeté.
 
+La fermeture par `dispose()` marque la room comme `disposed`, arrête sa file
+d'opérations, détache ses métadonnées et efface les deux états candidats du
+Commit en attente via `SecretMaterialPort`. Elle ne supprime pas le snapshot
+déjà persisté : la destruction du stockage et la fermeture d'une instance sont
+deux opérations distinctes. Toute opération ultérieure sur l'instance fermée
+doit échouer explicitement.
+
 ## 7. Persistance
 
 La persistance est un port fourni par l'application. L'écriture d'un nouvel état doit être atomique par rapport à l'epoch attendu.

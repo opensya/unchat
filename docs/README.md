@@ -19,6 +19,8 @@ sans recopier leur contenu.
 
 - [Vue d'ensemble](architecture/overview.md)
 - [Architecture cryptographique](architecture/cryptographic-architecture.md)
+- [Intégration du prototype MLS v0](architecture/mls-v0-integration.md)
+- [Contrat public de l'adaptateur MLS](architecture/mls-adapter-contract.md)
 - [Politique des primitives cryptographiques](security/cryptographic-primitives.md)
 - [Frontières entre les packages](architecture/package-boundaries.md)
 - [Règles de dépendances](architecture/dependency-rules.md)

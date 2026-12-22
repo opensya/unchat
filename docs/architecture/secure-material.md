@@ -48,7 +48,21 @@ Pour un secret qui doit rester disponible entre deux opérations, conserver un
 `SecretBuffer` et appeler `dispose` dès que la transition MLS est terminée.
 Pour un secret à usage unique, utiliser `consume` ou `consumeAsync`.
 
-## 4. Limites de JavaScript
+## 4. Fermeture d'une room MLS
+
+`MlsRoom` utilise le même port pour effacer les états MLS temporaires qu'elle
+possède. Un Commit local en attente contient deux états candidats :
+
+- `onAccept`, qui serait adopté après acceptation du Commit ;
+- `onReject`, qui serait adopté après rejet du Commit.
+
+`dispose()` détache la room de ces états puis appelle `wipe` sur les deux
+buffers. L'état choisi n'est pas conservé en mémoire après la fermeture et
+l'état alternatif n'est pas considéré comme moins sensible. Le snapshot déjà
+persisté n'est pas effacé par cette méthode, car il appartient au cycle de vie
+du stockage et non à celui de l'instance en mémoire.
+
+## 5. Limites de JavaScript
 
 L'application ne contrôle pas toutes les copies de mémoire :
 

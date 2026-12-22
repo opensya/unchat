@@ -71,6 +71,11 @@ Une opération cryptographique ne doit pas exposer un résultat avant que l'éta
 
 La récupération doit privilégier la création ou la réautorisation d'un appareil puis sa réintégration cryptographique. Un ancien état MLS actif ne doit pas être restauré naïvement, car cela peut réintroduire des clés, des nonces ou des epochs déjà utilisés.
 
+Lorsqu'une room est fermée, ses états MLS temporaires non persistés doivent être
+effacés via le port de protection du matériel secret. Cette réduction de durée
+de vie est une garantie best-effort : elle ne couvre pas les copies déjà créées
+par le moteur, le runtime ou le garbage collector.
+
 ## 5. Garanties non fournies
 
 Le projet ne garantit pas :

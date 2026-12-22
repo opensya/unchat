@@ -100,6 +100,17 @@ Les adaptateurs de test doivent pouvoir simuler :
 Chaque défaillance doit vérifier le code d'erreur, l'absence de fuite de secret
 et l'absence de transition d'état partielle.
 
+### Nettoyage à la fermeture d'une room
+
+Les tests MLS doivent créer un Commit local en attente, injecter un
+`SecretMaterialPort` observable, puis appeler `dispose()`. Ils vérifient que :
+
+- les buffers `onAccept` et `onReject` ont tous deux été remis au port ;
+- leur contenu possédé a été effacé après l'appel ;
+- la room passe à l'état `disposed` et refuse les opérations suivantes ;
+- le snapshot déjà persisté reste inchangé, sauf si sa suppression est testée
+  par une opération de stockage dédiée.
+
 ### Vecteurs binaires
 
 Les conversions hexadécimal, base64 et `Uint8Array` doivent être testées avec
